@@ -197,10 +197,12 @@
         <div class="chips" id="bex"></div>
         <label style="margin-top:16px;display:block">Score <select id="bscore"><option value="beta" selected>two poles (α, β)</option><option value="anchor">moving anchor</option></select></label>
         <div class="bfam" data-fam="beta"><div class="sqbox">
-          <svg id="bsq" class="bsq" width="230" height="230" role="slider" tabindex="0" aria-label="α and β: drag, or use the arrow keys"></svg>
+          <div class="sqwrap"><canvas id="bmap" aria-hidden="true"></canvas><svg id="bsq" class="bsq" viewBox="0 0 326 326" role="slider" tabindex="0" aria-label="α and β: drag, or use the arrow keys"></svg></div>
           <div class="sqnums"><label>α <input id="ba" value="0" inputmode="decimal" autocomplete="off"></label><label>β <input id="bb" value="1" inputmode="decimal" autocomplete="off"></label>
           <span class="note">α: weak-link penalty<br>β: strong-link discount<br>Type ∞ for no limit.</span>
-          <div class="bpre" id="bpreB"></div></div></div></div>
+          <div class="bpre" id="bpreB"></div></div></div>
+          <div class="opts bmapl"><label><input type="checkbox" id="bmapon" checked> Show regions</label></div>
+          <p class="note" id="bmapnote"><span class="demo-only">The square is a map of the results. Move the dot within a region and the same words stay listed; cross a strong line and at least one word is replaced. A faint line, drawn for lists of up to 5, only changes their order. The shaded region is the one with the current words.</span><span class="plain-only">Strong lines: the listed words change. Faint lines (lists of up to 5): only their order changes. Shaded: the same words as the current setting.</span></p></div>
         <div class="bfam" data-fam="anchor" hidden><div class="sqbox">
           <svg id="barc" class="barc" width="230" height="214" role="slider" tabindex="0" aria-label="Anchor: drag, or use the arrow keys"></svg><input type="hidden" id="bpsi" value="135">
           <div class="sqnums"><label for="bk">Strength κ</label><div class="prange"><input type="range" id="bk" min="0" max="1" step="0.005" value="0.5"><span class="pval" id="bkv">2</span></div>
@@ -366,6 +368,7 @@
 <script src="js/fields.js"></script>
 <script src="js/formula.js"></script>
 <script src="js/bridge.js"></script>
+<script src="js/bridgemap.js"></script>
 <script src="js/groups.js"></script>
 <script src="js/paths.js"></script>
 <script src="js/centers.js"></script>

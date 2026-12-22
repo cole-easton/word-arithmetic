@@ -5,7 +5,7 @@ Run from the project folder:
     playwright install chromium
     python tests/smoke.py            # about two minutes
     python tests/smoke.py --quick    # skips clicking every example
-    python tests/smoke.py --only=1,2 # only some parts: 1, 2, 3word, 3nb, 4, 5, 6 (they are independent, so they can run
+    python tests/smoke.py --only=1,2 # only some parts: 1, 2, 3word, 3nb, 4, 5, 6, 7 (they are independent, so they can run
                                      # at the same time in separate terminals)
 
 Set CHROME=/path/to/chrome to use an installed browser instead of Playwright's.
@@ -19,10 +19,13 @@ What it checks:
      with --quick).
   4. The Bridge score families agree with their closed forms (see the write-up, "One family of scores"):
      two poles at α = 0 is the power mean of distances, at β = 0 the power mean of cosines; the moving anchor at
-     ψ = 45° and 135° is the same pair; the incomplete-beta table matches direct integration.
+     ψ = 45° and 135° is the same pair; the incomplete-beta table matches direct integration and never decreases,
+     even at large α and tiny cosines.
   5. Links round-trip: a Bridge link reopens with the same settings, an old-style link migrates, and an old
      demo.html link leads to the demo with its settings.
   6. Words with similar vectors get similar colors, the field in the header turns to face each result, light mode is remembered, and nothing overflows a phone screen.
+  7. The map on Bridge's square: at sampled points, its region is the list the page computes there; it can be turned off, and
+     a link remembers that.
 """
 import math, os, pathlib, random, sys
 from playwright.sync_api import sync_playwright
@@ -160,6 +163,17 @@ def main():
             check(res["anc135"] < 1e-9, f"anchor at ψ = 135° equals the distance family (max error {res['anc135']:.1e})")
             check(res["anc45"] < 1e-9, f"anchor at ψ = 45° equals the cosine family (max error {res['anc45']:.1e})")
             check(res["table"] < 1e-5, f"interior table matches integration (max error {res['table']:.1e})")
+            falls = pg.evaluate("""() => { const bad = [];
+              for (const a of [0.5, 1, 1.7, 20, 40, 49.9, 88.5, 118.5, 198]) for (const b of [-0.4, 0.92, 7]) {
+                const U = betaU(a, b); let last = -Infinity;
+                for (let q = 0; q <= 900; q++) { const u = U(10 ** (-9 + q / 100) * 0.99);
+                  if (Number.isNaN(u) || u < last) { bad.push([a, b]); break } last = u } }
+              return bad }""")
+            check(not falls, "u never decreases, at any α and down to cosines of 1e-9" + (f" ({falls})" if falls else ""))
+            lists = pg.evaluate("""() => [['fish, river', 118.5], ['milk, cow', 40]].map(([clues, a]) => ['0.92', '∞'].map(b => {
+              F2.value = clues; $('ba').value = a; $('bb').value = b; run3now();
+              return [...document.querySelectorAll('#r3 li .w')].map(e => e.textContent).join() }))""")
+            check(all(x == y for x, y in lists), f"at large α the list is the weakest link's {lists if any(x != y for x, y in lists) else ''}")
             pg.close()
 
 
@@ -214,6 +228,34 @@ def main():
                     wide.append(tab)
             check(not wide, "no tab is wider than a phone screen" + (f" ({wide})" if wide else ""))
             check(not errors, "no script errors")
+            pg.close()
+
+        if wants("7"):
+            print("7. The map on Bridge's square")
+            pg, errors = open_page(browser, DEMO, "#bridge?c=spider%2C+internet")
+            done = "() => BM.map && BM.map.done && BM.key === BM.spec.key"
+            sample = """n => { // as many points as asked, a third of them near the right edge, where α is large
+              const m = BM.map, G = m.G, names = [...m.sets.keys()], bad = []; let r = 20261222;
+              const rnd = k => (r = r * 16807 % 2147483647) % k;
+              for (let t = 0; t < n; t++) { const i = t % 3 ? rnd(G) : G - 1 - rnd(30), j = rnd(G);
+                $('ba').value = SQ_INV((i + 0.5) / G); $('bb').value = SQ_INV((j + 0.5) / G); run3now();
+                if (BM.cur !== names[m.set[j * G + i]]) bad.push([$('ba').value, $('bb').value]) }
+              return bad }"""
+            for mode, clues, k, prior in (("word", "spider, internet", 5, 0), ("word", "river, money, bank, tree", 10, 0),
+                                          ("sense", "violin, arrow", 5, 40)):
+                if pg.evaluate("SP.id") != mode:
+                    switch(pg, mode)
+                pg.evaluate("([c, k, p]) => { $('k').value = k; $('bprior').value = p; F2.value = c; run3now() }", [clues, str(k), prior])
+                pg.wait_for_function(done, timeout=60000)
+                bad = pg.evaluate(sample, 24)
+                check(not bad, f"{mode}: {clues}, top {k}: the map agrees with the list at 24 points" + (f" (not at {bad[:3]})" if bad else ""))
+            pg.close()
+            pg, errors2 = open_page(browser, DEMO, "#bridge?c=milk%2C+cow&bmapon=0")
+            off = pg.evaluate("[$('bmapon').checked, $('bmap').classList.contains('on')]")
+            pg.click("#bmapon")
+            pg.wait_for_function(done, timeout=60000)
+            check(off == [False, False] and pg.evaluate("$('bmap').classList.contains('on')"), "a link can hide the map, and the checkbox brings it back")
+            check(not errors and not errors2, "no script errors")
             pg.close()
 
         browser.close()

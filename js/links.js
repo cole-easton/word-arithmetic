@@ -1,7 +1,7 @@
 // Links that reopen a tool with its inputs, and the tabs.
 // ---------- links: each tool's inputs live in the address (#solve?…), so a link reopens exactly this view ----------
 const LINKF={formula:{f:{e:'expr'},c:['hide','rare1']},axes:{f:{l:'axL',r:'axR',b:'ayL',t:'ayR',w:'aw'},c:['aperp','aref']},
-  plot:{f:{x:'qx',y:'qy',w:'qw'},c:['qcloud','qband','qpar','qd1','qd2','qpool']},bridge:{f:{c:'clues'},c:['bscore','ba','bb','bpsi','bk','bctr','bcom','rare3','bcmp','bprior','bpos']},
+  plot:{f:{x:'qx',y:'qy',w:'qw'},c:['qcloud','qband','qpar','qd1','qd2','qpool']},bridge:{f:{c:'clues'},c:['bscore','ba','bb','bmapon','bpsi','bk','bctr','bcom','rare3','bcmp','bprior','bpos']},
   groups:{f:{w:'gw'},c:['gp','ginf','gctr','gprior']},paths:{f:{a:'pa',b:'pb'},c:['pp','ppinf','pk']},centers:{f:{w:'set'},c:['p','pinf','hide2','rare2']},
   solve:{f:{},c:['scmp','sstr','sskip','srare']},eigen:{f:{w:'ew'},c:['emat','eshow']}};
 const fieldOf=id=>({ew:FE,expr:F1,axL:FXL,axR:FXR,ayL:FYL,ayR:FYR,aw:FW,qx:FQX,qy:FQY,qw:FQW,clues:F2,gw:FG,pa:FPA,pb:FPB,set:F3})[id];
@@ -75,7 +75,7 @@ function showTab(key,focus){
   onTabShown(key);
 }
 function onTabShown(key){ // drawings measure their box, which is empty while a panel is hidden
-  requestAnimationFrame(()=>{if(!SP)return;if(key==='formula')draw();else if(key==='axes')drawAxes();else if(key==='paths')pDraw();else if(key==='plot'&&window.qDraw)qDraw();else if(key==='eigen'&&eLast)eRender()});
+  requestAnimationFrame(()=>{if(!SP)return;if(key==='formula')draw();else if(key==='axes')drawAxes();else if(key==='paths')pDraw();else if(key==='bridge')bmStart();else if(key==='plot'&&window.qDraw)qDraw();else if(key==='eigen'&&eLast)eRender()});
 }
 const tabFromHash=()=>decodeURIComponent(location.hash.slice(1).split('?')[0]).toLowerCase();
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(!b)return;const k=b.id.slice(2);if(tabFromHash()!==k)location.hash=k;else showTab(k)});

@@ -12,7 +12,7 @@ function chips(){
   const N=SP.id==='nb'?{note:'Type a formula of words. It\'s evaluated on ConceptNet Numberbatch vectors, which combine word co-occurrence with the ConceptNet knowledge graph, and you get the closest words, scored by cosine similarity (1 = same direction).',plain:'ConceptNet Numberbatch word vectors. Results are the nearest words by cosine similarity.'}:E;
   $('modeNote').textContent=PLAIN?N.plain:N.note;
 }
-const CONTROLS=['bscore','ba','bb','bpsi','bk','emat','eshow','qpar','qd1','qd2','qpool','sweights','scmp','sstr','sskip','srare','svname','svkind','qcloud','qband','pp','ppinf','pk','gp','ginf','gctr','gprior','aperp','aref','aclear','hide','rare1','k','bctr','bcom','rare3','bcmp','bpos','bprior','p','pinf','hide2','rare2','gran'];
+const CONTROLS=['bscore','ba','bb','bmapon','bpsi','bk','emat','eshow','qpar','qd1','qd2','qpool','sweights','scmp','sstr','sskip','srare','svname','svkind','qcloud','qband','pp','ppinf','pk','gp','ginf','gctr','gprior','aperp','aref','aclear','hide','rare1','k','bctr','bcom','rare3','bcmp','bpos','bprior','p','pinf','hide2','rare2','gran'];
 function setUsable(on){
   for(const id of CONTROLS)$(id).disabled=!on;
   document.querySelectorAll('.go,.chip,#modeSense,#modeNB').forEach(b=>b.disabled=!on);

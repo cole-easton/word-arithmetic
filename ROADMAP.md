@@ -136,6 +136,13 @@ Thresholds around 0.4–0.5 work; 0.7 is too high for GloVe, where most words ha
 
 ## Done (recent)
 
+- A map on Bridge's (α, β) square (`js/bridgemap.js`; write-up: "The map of the square"): lines where the listed words
+  or their order change, with the current list's region shaded. Every contender for the top K is found exactly first, so
+  the whole square needs only a few dozen words. Possible follow-ups: the same for the moving anchor, whose settings (ψ, κ) also
+  fill a rectangle but whose control is an arc and a slider; and showing a region's words on hover.
+- Fixed: at large α (38 and up in tests) with β ≠ 0, words with a tiny positive cosine could head a two-pole list,
+  because two huge numbers cancelled in the table for u.
+
 - Bridge scores unified into two families (write-up: "One family of scores"). *Two poles*: u′(c) = c^(−α)(1 − c)^β,
   picked on a square; its edges are the power means of cosines (β = 0) and of distances (α = 0). *Moving anchor*:
   power means of |c − t|, picked on an arc via ψ with t = ½(1 − tan ψ), plus a strength κ; passes through the soft

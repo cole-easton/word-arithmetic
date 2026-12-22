@@ -229,6 +229,10 @@ td:first-child,th:first-child{text-align:right;font-weight:600}
 #qtab td:first-child,#qtab th:first-child{text-align:left}
 .bsq,.barc{touch-action:none;cursor:pointer;border-radius:12px;flex:none;user-select:none;-webkit-user-select:none}.bsq:focus,.barc:focus{outline:none}.bsq:focus-visible:not(.pfocus),.barc:focus-visible:not(.pfocus){outline:2px solid var(--acc)}
 .bsq text,.barc text{fill:var(--mute)}
+/* the square's drawing is 326 units wide with the 280-unit square at (36, 10); the canvas lies exactly under it. Its color, border and outline colors are the map's strong lines, faint lines and shaded region. */
+.sqwrap{position:relative;width:326px;max-width:100%;flex:none}.bsq{display:block;position:relative;width:100%;height:auto}
+#bmap{position:absolute;left:11.043%;top:3.067%;width:85.89%;height:85.89%;background:var(--well);color:var(--ink);border:0 solid color-mix(in srgb,var(--mute) 48%,var(--well));outline:0 solid color-mix(in srgb,var(--acc) 26%,var(--well));opacity:0;transition:opacity .35s}#bmap.on{opacity:1}
+.sqwrap+.sqnums{min-width:125px}.opts.bmapl{margin:10px 0 0}#bmapnote{margin-top:6px}
 .sqbox{display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap;margin-top:10px}.sqnums{display:flex;flex-direction:column;gap:7px;min-width:150px;flex:1}.sqbox.dragging{user-select:none;-webkit-user-select:none}
 .bpre{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}.bpre button{font-size:13px;padding:4px 11px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--mute);cursor:pointer}.bpre button:hover{color:var(--ink);border-color:var(--edge)}.bpre button[aria-pressed=true]{border-color:var(--acc);color:var(--ink);background:var(--accSoft)}
 

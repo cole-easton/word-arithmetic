@@ -38,6 +38,7 @@ chromium`; add `--quick` to skip clicking every example, or `--only=1,2` to run 
 | `js/bubbles.js`, `parser.js`, `fields.js` | word bubbles, the formula parser, the input boxes | yes |
 | `js/formula.js` | the Formula tab, the map, and the result lists other tabs share | yes |
 | `js/bridge.js`, `groups.js`, `paths.js`, `centers.js`, `axes.js`, `solve.js`, `plot.js`, `eigen.js` | one tool each | yes |
+| `js/bridgemap.js` | the map on Bridge's (α, β) square: where the list of results changes | yes |
 | `js/symbolic.js` | symbolic engine used by Solve and Plot | yes |
 | `js/examples.js` | the demo's examples | yes |
 | `js/modes.js` | switching and loading vector spaces, and what each one's boxes start with | yes |

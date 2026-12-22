@@ -46,10 +46,11 @@ function betaU(a,b){ // u for the two-pole family, anchored at u(½) = 0; return
     for(let j=0;j<=N;j++)G[j]=(1-Math.cos(Math.PI*j/N))/2;
     const P0=(x,y)=>ea?(y**ea-x**ea)/ea:Math.log(y/x),P1=(x,y)=>((1-x)**eb-(1-y)**eb)/eb;
     const cell=(x,y)=>{const m=(x+y)/2;return m<0.5?(1-m)**b*P0(x,y):m**-a*P1(x,y)};
-    const h=N/2;for(let j=h+1;j<=N;j++)U[j]=U[j-1]+cell(G[j-1],G[j]);for(let j=h-1;j>=0;j--)U[j]=U[j+1]-cell(G[j],G[j+1]);
+    const h=N/2;for(let j=h+1;j<=N;j++)U[j]=U[j-1]+cell(G[j-1],G[j]);for(let j=h-1;j>=0;j--)U[j]=U[j+1]===-INF?-INF:U[j+1]-cell(G[j],G[j+1]);
     f=c=>{if(c<=0){if(a>=1)return-INF;return U[0]}if(c>=1)return U[N];
       let j=Math.floor(Math.acos(1-2*c)/Math.PI*N);if(j>=N)j=N-1;if(j<0)j=0;while(j>0&&G[j]>c)j--;while(j<N-1&&G[j+1]<=c)j++;
-      return c>G[j]?U[j]+cell(G[j],c):U[j]};
+      // always step away from c = ½: from the far end of a cell near 0, two huge numbers would cancel (or give ∞ - ∞)
+      if(c<=G[j])return U[j];return j>=h?U[j]+cell(G[j],c):U[j+1]===-INF?-INF:U[j+1]-cell(c,G[j+1])};
   }
   betaU.key=key;betaU.f=f;return f;
 }
@@ -85,6 +86,7 @@ function bScore(v,n,O){ // key: smaller is better; fit: on a cosine scale (null 
   let s=0;for(let i=0;i<n;i++)s+=O.U(v[i]);s/=n;return{key:s===-INF?INF:-s,fit:null};
 }
 const bFit=(O,sc,fit)=>fit!=null?fit:sc===INF?0:betaFit(O,-sc);
+const SQ_W=280,SQ_X=36,SQ_Y=10,SQ_BOX=326; // the square's side, its corner, and the size of the drawing around it (as in index.html)
 // The square of (α, β) and the arc of anchors, drawn from the inputs; marks are the scores the page used to offer.
 const SQ_MARKS=[[0,0,'average'],[0,1,'p = 4'],[0,-0.5,'p = 1'],[1,0,'geometric'],[1.7,0,'−0.7'],[2,0,'harmonic'],[INF,INF,'weakest link']];
 const ARC_PRE=[[45,'cosines (t = 0)'],[90,'soft minimum'],[135,'distances (t = 1)']];
@@ -92,13 +94,13 @@ const ARC_MARKS=[[45,'0'],[Math.atan(3)*180/Math.PI,'−1'],[90,'±∞'],[180-Ma
 function bDraw(){
   const O=bOpts();document.querySelectorAll('#tab-bridge .bfam').forEach(e=>e.hidden=e.dataset.fam!==O.fam);
   if(O.fam==='beta'){
-    const W=180,H=180,X0=36,Y0=10,sx=v=>X0+SQ_G(v)*W,sy=v=>Y0+(1-SQ_G(v))*H;
+    const W=SQ_W,H=SQ_W,X0=SQ_X,Y0=SQ_Y,map=$('bmapon').checked,sx=v=>X0+SQ_G(v)*W,sy=v=>Y0+(1-SQ_G(v))*H;
     let g=`<rect x="${X0}" y="${Y0}" width="${W}" height="${H}" fill="none" stroke="var(--line)"/>`;
-    for(const v of [0,1,2,5]){g+=`<line x1="${sx(v)}" x2="${sx(v)}" y1="${Y0}" y2="${Y0+H}" stroke="var(--line)" stroke-dasharray="2 3"/><line x1="${X0}" x2="${X0+W}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+    for(const v of [0,1,2,5]){g+=map?`<path d="M${sx(v)} ${Y0+H}v5M${X0} ${sy(v)}h-5" stroke="var(--edge)"/>`:`<line x1="${sx(v)}" x2="${sx(v)}" y1="${Y0}" y2="${Y0+H}" stroke="var(--line)" stroke-dasharray="2 3"/><line x1="${X0}" x2="${X0+W}" y1="${sy(v)}" y2="${sy(v)}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
       g+=`<text x="${sx(v)}" y="${Y0+H+14}" text-anchor="middle" style="font-size:10px">${v}</text><text x="${X0-5}" y="${sy(v)+3}" text-anchor="end" style="font-size:10px">${v}</text>`}
     g+=`<text x="${X0+W}" y="${Y0+H+14}" text-anchor="middle" style="font-size:10px">∞</text><text x="${X0-5}" y="${Y0+4}" text-anchor="end" style="font-size:10px">∞</text>`;
     g+=`<text x="${X0+W/2}" y="${Y0+H+30}" text-anchor="middle" style="font-size:11px">α →</text><text x="10" y="${Y0+H/2}" text-anchor="middle" style="font-size:11px" transform="rotate(-90 10 ${Y0+H/2})">β →</text>`;
-    for(const [a,b,lab] of SQ_MARKS){const x=sx(a),y=sy(b);g+=`<circle cx="${x}" cy="${y}" r="3" fill="var(--mute)"><title>${lab} (α = ${fmtV(a)}, β = ${fmtV(b)})</title></circle>`}
+    for(const [a,b,lab] of SQ_MARKS){const x=sx(a),y=sy(b);g+=`<circle cx="${x}" cy="${y}" r="3.5" fill="var(--ink)" stroke="var(--well)" stroke-width="1.5"><title>${lab} (α = ${fmtV(a)}, β = ${fmtV(b)})</title></circle>`}
     g+=`<circle cx="${sx(O.a)}" cy="${sy(O.b)}" r="7" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
     const near=SQ_MARKS.find(([a,b])=>a===O.a&&b===O.b);
     $('bpreB').innerHTML=SQ_MARKS.map(([a,b,lab],i)=>`<button type="button" data-i="${i}" aria-pressed="${a===O.a&&b===O.b}" title="α = ${fmtV(a)}, β = ${fmtV(b)}">${lab}</button>`).join('');
@@ -134,14 +136,14 @@ function run3now(){
   const O=bOpts();bDraw();
   const m=$('m3');m.className='msg';m.textContent='';
   const segs=F2.segments(),bad=strayWords(segs);
-  if(bad.length){m.className='msg err';m.textContent=strayError(bad,'word');$('r3').innerHTML='';return}
+  if(bad.length){m.className='msg err';m.textContent=strayError(bad,'word');$('r3').innerHTML='';bmClear();return}
   const sense=SP.kind==='sense',f=$('bpos').value,clues=[];
   for(const g of segs)if(g.k==='word'&&!clues.some(c=>c.w===g.w)){
     let ids=sense?SP.senses(g.w):[SP.index(g.w)];
     if(sense&&f){const k=ids.filter(i=>posMatch(i,f));if(k.length)ids=k}
     clues.push({w:g.w,ids});
   }
-  if(clues.length<2){$('r3').innerHTML='';m.textContent='Enter at least two clues.';return}
+  if(clues.length<2){$('r3').innerHTML='';bmClear();m.textContent='Enter at least two clues.';return}
   if(sense)return senseBridge(clues,O,f,m);
   const centered=!sense&&$('bctr').checked;
   const cb=clues.map(c=>clueBest(c.ids,centered));
@@ -153,12 +155,14 @@ function run3now(){
         if(cmp&&l.split(/[_-]/).some(part=>words.includes(part))){ex.add(r);break}}}
   }else{for(const c of clues){ex.add(c.ids[0]);for(const suf of ['s','es']){const i=SP.index(c.w+suf);if(i!==undefined)ex.add(i)}}}
   const generic=!sense&&$('bcom').checked?centerStats():null,lim=sense||$('rare3').checked?SP.N:SP.common;
-  const best=[];let ceil=Infinity;const K=+$('k').value,n=clues.length,v=new Float64Array(n);
-  for(let r=0;r<lim;r++){
+  const best=[];let ceil=Infinity;const K=+$('k').value,n=clues.length;
+  const scan=(lo,hi,fn)=>{const v=new Float64Array(n);for(let r=lo;r<hi;r++){
     if(ex.has(r)||(generic&&generic.dm[r]>0.5*generic.sqmm))continue;
-    for(let c=0;c<n;c++)v[c]=cb[c].best[r];const {key:sc,fit}=bScore(v,n,O);
+    for(let c=0;c<n;c++)v[c]=cb[c].best[r];fn(r,v)}};
+  scan(0,lim,(r,v)=>{const {key:sc,fit}=bScore(v,n,O);
     if(best.length<K||sc<ceil){best.push([r,sc,fit]);best.sort((a,b)=>a[1]-b[1]);if(best.length>K)best.pop();ceil=best[best.length-1][1]}
-  }
+  });
+  bmSet({key:[SP.id,words.join(),K,centered,!!generic,lim].join('|'),space:SP.id,n,K,size:lim,scan},best.map(b=>b[0]));
   $('r3').innerHTML=bHead(O)+best.map(([r,sc,fit],k)=>{const eq=bFit(O,sc,fit);
     const per=sense
       ?clues.map((c,ci)=>{const a=cb[ci].arg[r],no=SP.senses(c.w).indexOf(a)+1;return `<span class="win" title="${esc(SP.gloss(a))}">${esc(c.w.replace(/_/g,' '))} ${no} (${esc(short(SP.gloss(a),34))}) ${cb[ci].best[r].toFixed(2)}</span>`}).join(' ')
@@ -174,22 +178,23 @@ const PR_OF=t=>+(0.15*t/100).toFixed(3);
 function senseBridge(clues,O,f,m){
   const cmp=$('bcmp').checked,lam=PR_OF(+$('bprior').value),n=clues.length,words=clues.map(c=>c.w);
   const cb=clues.map(c=>{const ws=SP.weights(c.w),all=SP.senses(c.w);return clueBest(c.ids,false,lam?c.ids.map(i=>lam*Math.log(ws[all.indexOf(i)]||1e-4)):null)});
-  let best=[];let ceil=Infinity;const K=Math.max(40,4*+$('k').value),pick=new Int32Array(n),v=new Float64Array(n);
+  let best=[];let ceil=Infinity;const K=Math.max(40,4*+$('k').value);
   const clueSenses=new Set(words.flatMap(w=>SP.senses(w))); // a synonym in the very same sense as a clue isn't an answer
-  for(const L of SP.lemmaKeys){
+  const keys=SP.lemmaKeys,scan=(lo,hi,fn)=>{const pick=new Int32Array(n),v=new Float64Array(n);for(let o=lo;o<hi;o++){const L=keys[o];
     if(words.includes(L)||words.some(w=>L===w+'s'||L===w+'es'))continue;
     if(cmp&&L.split(/[_-]/).some(part=>words.includes(part)))continue;
     const ids=SP.senses(L),ws=SP.weights(L);let ok=true;
     for(let c=0;c<n&&ok;c++){let bv=-1e9,bi=-1;
       for(let k=0;k<ids.length;k++){const r=ids[k];if(!posMatch(r,f)||clueSenses.has(r))continue;const val=cb[c].best[r]+(lam?lam*Math.log(ws[k]):0);if(val>bv){bv=val;bi=r}}
       if(bi<0)ok=false;else{v[c]=bv;pick[c]=bi}}
-    if(!ok)continue;
-    const {key:sc,fit}=bScore(v,n,O);
-    if(best.length<K||sc<ceil){best.push([L,sc,Array.from(pick),fit,Array.from(v)]);best.sort((a,b)=>a[1]-b[1]);if(best.length>K)best.pop();ceil=best[best.length-1][1]}
-  }
+    if(ok)fn(o,v,pick)}};
+  scan(0,keys.length,(o,v,pick)=>{const {key:sc,fit}=bScore(v,n,O);
+    if(best.length<K||sc<ceil){best.push([keys[o],sc,Array.from(pick),fit,o]);best.sort((a,b)=>a[1]-b[1]);if(best.length>K)best.pop();ceil=best[best.length-1][1]}
+  });
   const same=new Set();best=best.filter(([,,pk])=>{const k=pk.join();if(same.has(k))return false;same.add(k);return true}).slice(0,+$('k').value); // e.g. "banks" is its own WordNet entry with bank's senses
+  bmSet({key:[SP.id,words.join(),$('k').value,f,cmp,lam].join('|'),space:SP.id,n,K:+$('k').value,size:keys.length,scan},best.map(b=>b[4]));
   const lab=(w,i)=>itemLabel(w,groupIn(w,i).ids);
-  $('r3').innerHTML=bHead(O,'Word')+best.map(([L,sc,pk,fit,vv],k)=>{const eq=bFit(O,sc,fit);
+  $('r3').innerHTML=bHead(O,'Word')+best.map(([L,sc,pk,fit],k)=>{const eq=bFit(O,sc,fit);
     const used=[...new Set(pk)];
     const per=clues.map((c,ci)=>{const r=pk[ci],a=cb[ci].arg[r],cs=dotRow(r,row(a)),g=groupIn(c.w,a);
       return `<span class="line">“${esc(c.w.replace(/_/g,' '))}” as <b>${esc(lab(c.w,a))}</b>, ${esc(short(SP.gloss(g.lead),48))} <span class="pp">(${pct(g.p)} of uses)</span> → cosine <b>${cs.toFixed(2)}</b> with <b>${esc(lab(L,r))}</b></span>`}).join('');
@@ -205,7 +210,7 @@ let braf=0;$('bk').addEventListener('input',()=>{bDraw();cancelAnimationFrame(br
 $('bscore').addEventListener('change',run3);
 for(const id of ['ba','bb'])$(id).addEventListener('change',()=>{const v=parseInf($(id).value);$(id).value=Number.isNaN(v)?(id==='ba'?'0':'1'):fmtV(Math.max(v,-0.5));bDraw();run3()});
 { // dragging on the square and the arc; arrow keys nudge
-  const sqAt=e=>{const r=$('bsq').getBoundingClientRect(),gx=Math.min(1,Math.max(0,(e.clientX-r.left-36)/180)),gy=Math.min(1,Math.max(0,1-(e.clientY-r.top-10)/180));
+  const sqAt=e=>{const r=$('bsq').getBoundingClientRect(),z=SQ_BOX/r.width,gx=Math.min(1,Math.max(0,((e.clientX-r.left)*z-SQ_X)/SQ_W)),gy=Math.min(1,Math.max(0,1-((e.clientY-r.top)*z-SQ_Y)/SQ_W));
     for(const [a,b] of SQ_MARKS)if(Math.hypot(SQ_G(a)-gx,SQ_G(b)-gy)<0.035)return[a,b];
     const rnd=v=>v===INF?INF:+v.toFixed(v<10?2:1);return[rnd(SQ_INV(gx)),rnd(SQ_INV(gy))]};
   const arcAt=e=>{const r=$('barc').getBoundingClientRect();let ph=Math.atan2(e.clientX-r.left-115,-(e.clientY-r.top-112))*180/Math.PI;if(Math.abs(ph)>150)ph=ph>0?150:-150;
