@@ -54,17 +54,68 @@ Cole owns the project and has a mathematics background. What has worked well:
   ('word' = GloVe, 'nb' = Numberbatch, 'sense' = LMMS) for caches, remembered inputs (`VALS[SP.id]`), saved
   formulas and links. Examples are keyed by kind. Numberbatch and senses load on first use through `LAZY` /
   `loadSpace()`.
-- **Look** (write-up, "Interface decisions" and "Word colors"): dark by default, `data-theme="light"` on `<html>` for light;
-  every color token in `app.css` has both values through `light-dark()`, which takes colors only (numbers such as
-  `--bl` are set per theme). A word's hue comes from its vector (`js/hues.js`, set as `--h`), and nothing else may use
-  that color scale. Figures use `--acc`, `--word` and `--g0` to `--g5`, which were checked for color-blind separation in
-  both themes; captions name roles ("the shaded band"), not hues that change with the theme. `js/scene.js` is scenery:
-  results must never depend on it, it must stay still under reduced motion, and it must work without WebGL.
+- **Look**: follow the style guide below (reasons and formulas: write-up, "Interface decisions" and "Word colors").
 - **Responsiveness**: long computations yield with `await tick()` and check a run token, so the page stays
   usable. Keep any new long loop under about 100 ms between yields.
 - **Bridge scores** are two families (write-up, "One family of scores"): two poles, u′(c) = c^(−α)(1 − c)^β,
   and the moving anchor, power means of |c − t| with t = ½(1 − tan ψ), k = 1 − (κ/2) tan ψ. If you touch
   them, every earlier setting must still give identical results; `tests/smoke.py` checks the closed forms.
+
+## Style guide
+
+Cole's brief was "cutting-edge and modern, mysterious, and alive", layered like liquid glass but not a copy of it. He
+approved the result. The details below are design choices made to fit that brief; keep to them unless he wants a change.
+
+**The idea is thin film.** A soap bubble or oil on black water gets its color from the thickness of its layers and the
+cosine of the viewing angle; here words are bubbles and results are cosines. Dark mode is oil on black water, light mode
+is mother-of-pearl. When a new element needs a look, ask what it is in that picture: a word (bubble), a surface (a thin
+slice stacked over the film), or an answer (something that condenses, or sends a ripple). Beauty should come from the
+data: if a color, position or motion can carry a true fact about the vectors, let it, and never let decoration
+suggest a fact that isn't there.
+
+**Color**
+- Neutral ink for text, one accent (`--acc`: gold in dark, blue in light) for controls, links, focus and selection.
+  Every other hue belongs to a word or to a figure's series. No new brand colors.
+- A word's hue comes only from its vector (`js/hues.js`, set as `--h`), at the same lightness and chroma for every word
+  (`--bl`, `--bc`). Nothing else may use that scale. A mean or an unknown is not a word, so it stays neutral. The one
+  exception is Groups, where a word's pill takes its group's figure color, because the group is the result.
+- Figures use `--acc`, `--word` and `--g0` to `--g5`, checked for color-blind separation in both themes. If one changes
+  or is added, check the set again. Always give a second cue (label, shape, dash), never color alone.
+- `--bad` (red) is only for real problems.
+- Every color token has a light and a dark value through `light-dark()`, which takes colors only; numbers are set per
+  theme. Use tokens in new rules, not hex values. Light mode is designed separately, not an inversion: look at both.
+
+**Type**: Anybody, wide (`--wide`), for names of things and big numbers only; Spline Sans (`--body`) for everything else;
+STIX Two (`--math`, through `<i>`) for Greek letters and formula variables; Spline Sans Mono for typed syntax. Sentence
+case everywhere, no all-caps labels. Numbers that line up use `tabular-nums`.
+
+**Surfaces and shapes**
+- Panels are `.card`: nearly opaque, so text never fights the film, with the edges of two slices showing below. No
+  backdrop blur, frosted glass or glossy highlights. Don't nest cards; divide inside one with space or a `--line` rule.
+- Words are pills (`.tok` in inputs, `.mtok` in text), and only words and formula variables get that rim. Buttons and
+  inputs are rounded rectangles, except the Formula tab's example buttons, which hold word pills. Corners: 20px for
+  panels, 14 to 18 for main inputs, 12 for small controls.
+- At most one filled accent button per tool (Compute, Solve). Everything else is a quiet `.chip` or a text link.
+- Tool icons are 21px line glyphs, stroke 1.6, in `currentColor`, drawing what the tool does. No emoji.
+
+**Motion** must mean something: a new answer arrived, or two things correspond (a result and its dot on the map).
+Movement is slow and drifting in the background, quick and soft-landing (`--out`) in the foreground, never bouncy.
+Skip arrival motion while a slider is redrawing results. Under reduced motion nothing moves.
+
+**Scenery** (`js/scene.js`: film, header word field, panel edges) stays behind the work. Results never depend on it, it
+works without WebGL, and it stays dim enough to read over. It must never cover or compete with an answer: the field's
+own labels leave when a result arrives.
+
+**Words the page chooses to show** (header field, examples, defaults) should be pleasant or neutral everyday words.
+Cole asked for this in the header, after a random sample opened with men's names and "assassinated". Never name a random sample of the
+vocabulary; use unnamed dots, or add to `FIELD_WORDS`. Real results are never filtered for tone.
+
+**Copy**: short, plain and literal. Buttons say what they do ("Compute", "Copy link"), hints say what to enter ("Enter at
+least two clues."). Mystery belongs to the visuals, never to labels or instructions. Captions name roles ("the shaded
+band"), not hues, which change with the theme.
+
+**Phones** get the same page, not a reduced one, with calmer scenery (the field has no labels). Results come before
+diagrams, main controls are at least 44px tall, and nothing may be wider than the screen.
 
 ## Checking a change
 
@@ -73,7 +124,7 @@ python tests/smoke.py         # Playwright; --quick skips clicking every example
                               # --only=1,2 runs some parts; parts are independent, so run them side by side to save time
 ```
 
-For anything visual, also take a screenshot (desktop and a 390-pixel-wide phone) and look at it. Tests passing
+For anything visual, also take a screenshot (desktop and a 390-pixel-wide phone, dark and light) and look at it. Tests passing
 doesn't mean the layout is right.
 
 After changing the write-up: set its `\date{Last updated …}` line to today, compile with
