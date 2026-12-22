@@ -25,7 +25,7 @@ What it checks:
      demo.html link leads to the demo with its settings.
   6. Words with similar vectors get similar colors, the field in the header turns to face each result, light mode is remembered, and nothing overflows a phone screen.
   7. The map on Bridge's square: at sampled points, its region is the list the page computes there; it can be turned off, and
-     a link remembers that.
+     a link remembers that. Clicking a dot on the square picks that dot.
 """
 import math, os, pathlib, random, sys
 from playwright.sync_api import sync_playwright
@@ -255,6 +255,16 @@ def main():
             pg.click("#bmapon")
             pg.wait_for_function(done, timeout=60000)
             check(off == [False, False] and pg.evaluate("$('bmap').classList.contains('on')"), "a link can hide the map, and the checkbox brings it back")
+            wrong = []
+            for a, b, name in pg.evaluate("SQ_MARKS.map(([a, b, name]) => [fmtV(a), fmtV(b), name])"):
+                x, y = pg.evaluate("""([a, b]) => { $('bsq').scrollIntoView({block: 'center'});
+                  const r = $('bsq').getBoundingClientRect(), z = r.width / SQ_BOX;
+                  return [r.left + z * (SQ_X + SQ_W * SQ_G(parseInf(a))), r.top + z * (SQ_Y + SQ_W * (1 - SQ_G(parseInf(b))))] }""", [a, b])
+                pg.mouse.click(x, y)
+                got = (pg.input_value("#ba"), pg.input_value("#bb"))
+                if got != (a, b):
+                    wrong.append(f"{name}: {got}")
+            check(not wrong, "clicking each dot on the square picks that dot" + (f" ({wrong})" if wrong else ""))
             check(not errors and not errors2, "no script errors")
             pg.close()
 

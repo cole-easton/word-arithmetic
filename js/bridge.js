@@ -211,7 +211,8 @@ $('bscore').addEventListener('change',run3);
 for(const id of ['ba','bb'])$(id).addEventListener('change',()=>{const v=parseInf($(id).value);$(id).value=Number.isNaN(v)?(id==='ba'?'0':'1'):fmtV(Math.max(v,-0.5));bDraw();run3()});
 { // dragging on the square and the arc; arrow keys nudge
   const sqAt=e=>{const r=$('bsq').getBoundingClientRect(),z=SQ_BOX/r.width,gx=Math.min(1,Math.max(0,((e.clientX-r.left)*z-SQ_X)/SQ_W)),gy=Math.min(1,Math.max(0,1-((e.clientY-r.top)*z-SQ_Y)/SQ_W));
-    for(const [a,b] of SQ_MARKS)if(Math.hypot(SQ_G(a)-gx,SQ_G(b)-gy)<0.035)return[a,b];
+    let near=null,d=0.035;for(const [a,b] of SQ_MARKS){const e=Math.hypot(SQ_G(a)-gx,SQ_G(b)-gy);if(e<d){d=e;near=[a,b]}} // snap to the nearest dot in reach
+    if(near)return near;
     const rnd=v=>v===INF?INF:+v.toFixed(v<10?2:1);return[rnd(SQ_INV(gx)),rnd(SQ_INV(gy))]};
   const arcAt=e=>{const r=$('barc').getBoundingClientRect();let ph=Math.atan2(e.clientX-r.left-115,-(e.clientY-r.top-112))*180/Math.PI;if(Math.abs(ph)>150)ph=ph>0?150:-150;
     let psi=90+ph*45/150;for(const [m] of ARC_MARKS)if(Math.abs(m-psi)<1.2)psi=m;return+psi.toFixed(3)};
