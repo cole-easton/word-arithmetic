@@ -1,0 +1,10 @@
+This data contains semantic vectors from ConceptNet Numberbatch, by Luminoso Technologies, Inc. You may redistribute or modify the data under the terms of the CC-By-SA 4.0 license. https://github.com/commonsense/conceptnet-numberbatch
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes: Numberbatch 19.08 (English), single words only, restricted to words in the GloVe 6B vocabulary used by this page and ordered by their GloVe frequency rank, rescaled to unit length and stored at 8-bit precision.
+
+The files in this folder are adapted from ConceptNet Numberbatch and are released under the same license,
+Creative Commons Attribution-ShareAlike 4.0 International: https://creativecommons.org/licenses/by-sa/4.0/
+
+Please cite: Robyn Speer, Joshua Chin, and Catherine Havasi (2017). ConceptNet 5.5: An Open Multilingual
+Graph of General Knowledge. In Proceedings of AAAI 31, pp. 4444-4451.

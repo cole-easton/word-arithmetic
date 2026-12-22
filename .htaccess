@@ -1,0 +1,30 @@
+# Word Arithmetic: server settings for this folder
+
+# 1. Keep build scripts and document sources private (they stay on the server as a copy, but can't be downloaded).
+<FilesMatch "\.(py|tex)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# 2. Don't list folder contents (e.g. /data/) when there's no index page.
+Options -Indexes
+
+# 3. Compress text on the way out. The browser undoes it automatically.
+#    The data files shrink to about 60-75% of their size, the sense definitions to about 35%.
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain application/javascript text/javascript application/json image/svg+xml
+</IfModule>
+
+# 4. Caching: browsers may keep the page and its data, but must ask the server whether a file has changed
+#    before using a stored copy. Unchanged files then cost a tiny "not modified" reply instead of a re-download,
+#    and an updated file is never served stale.
+<IfModule mod_headers.c>
+  <FilesMatch "\.(html|css|js)$">
+    Header set Cache-Control "no-cache"
+  </FilesMatch>
+</IfModule>

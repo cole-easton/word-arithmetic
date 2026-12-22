@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Arithmetic</title>
+<meta property="og:title" content="Word Arithmetic">
+<meta property="og:type" content="website">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.toggle("demo",new URLSearchParams(location.search).has("demo"))</script>
+<link rel="stylesheet" href="app.css">
+</head>
+<body data-mode="word">
+
+<header><div class="wrap">
+  <h1>Word Arithmetic</h1>
+  <p id="modeNote"><span class="demo-only">Type a formula of words. It's evaluated on GloVe word vectors, and you get the closest words, scored by cosine similarity (1 = same direction).</span><span class="plain-only">GloVe word vectors. Results are the nearest words by cosine similarity.</span></p>
+  <div class="mode" role="group" aria-label="Vector space">
+    <button type="button" id="modeWord" aria-pressed="true">Words <small>GloVe · 200k</small></button>
+    <button type="button" id="modeNB" aria-pressed="false">Words <small id="nbSub">Numberbatch · 106k</small></button>
+    <button type="button" id="modeSense" aria-pressed="false">Word senses <small id="senseSub">LMMS · 118k</small></button>
+  </div>
+  <label class="kpick">Results per list <select id="k"><option>1</option><option selected>5</option><option>10</option><option>15</option><option>30</option><option>50</option></select></label>
+  <div class="gran sonly"><label for="gran">Sense detail</label><input type="range" id="gran" min="0" max="100" step="1" value="33"><span id="granv"></span></div>
+  <div class="status" id="status" role="status">Loading word vectors…</div>
+</div></header>
+
+<main><div class="wrap grid">
+<div class="tabrow"><nav class="tabs" role="tablist" aria-label="Tools"><button type="button" role="tab" id="t-formula" aria-controls="tab-formula" aria-selected="false" tabindex="-1">Formula</button><button type="button" role="tab" id="t-solve" aria-controls="tab-solve" aria-selected="false" tabindex="-1">Solve</button><button type="button" role="tab" id="t-axes" aria-controls="tab-axes" aria-selected="false" tabindex="-1">Axes</button><button type="button" role="tab" id="t-plot" aria-controls="tab-plot" aria-selected="false" tabindex="-1">Plot</button><button type="button" role="tab" id="t-eigen" aria-controls="tab-eigen" aria-selected="false" tabindex="-1">Eigen</button><button type="button" role="tab" id="t-bridge" aria-controls="tab-bridge" aria-selected="false" tabindex="-1">Bridge</button><button type="button" role="tab" id="t-groups" aria-controls="tab-groups" aria-selected="false" tabindex="-1">Groups</button><button type="button" role="tab" id="t-paths" aria-controls="tab-paths" aria-selected="false" tabindex="-1">Paths</button><button type="button" role="tab" id="t-centers" aria-controls="tab-centers" aria-selected="false" tabindex="-1">Centers</button><button type="button" role="tab" id="t-reference" aria-controls="tab-reference" aria-selected="false" tabindex="-1">Reference</button></nav><button type="button" class="copylink" id="copylink" title="Copy a link that reopens this tool with everything you've entered">Copy link</button></div>
+
+  <div class="panel fpanel" id="tab-formula" role="tabpanel" aria-labelledby="t-formula">
+    <section class="card f-in">
+      <form id="f1">
+        <div class="labrow"><label class="lab" id="exprLab">Formula</label><button type="button" class="reflink">Formula reference</button></div>
+        <div class="formula">
+          <div class="tfw"><div class="tf" id="expr" role="textbox" aria-labelledby="exprLab" spellcheck="false" data-ph="Type a word…"></div></div>
+          <button type="submit" class="go">Compute</button>
+        </div>
+      </form>
+      <p class="how"><span class="demo-only"><span class="wonly">Type words and they turn into bubbles once they're complete and in the vocabulary; a list of matching words appears as you type (Enter or Tab picks one). Type <code>avg</code> to insert <i>μ</i>, the average word. </span><span class="sonly">Type a word and pick one of its senses from the list; the word becomes a bubble. Click a bubble to change its sense. </span>Join bubbles with <code>+</code> and <code>-</code>, scale them with <code>*</code> and <code>/</code> by numbers (e.g. <code>0.5*hot</code>), group with parentheses, and use the functions <code>mean( )</code>, <code>median( )</code>, <code>center(p, …)</code>, <code>sim(a, b)</code>, <code>dot(a, b)</code>, <code>angle(a, b)</code>, <code>norm( )</code> and <code>unit( )</code>, with commas between arguments. Numbers also take <code>^</code>, <code>π</code> and calculator functions such as <code>sqrt</code>, <code>ln</code> and <code>sin</code> (see the reference).</span><span class="plain-only"><span class="wonly">Words become bubbles when complete; Enter or Tab picks a suggestion. <code>avg</code> inserts <i>μ</i>, the average word. </span><span class="sonly">Type a word and pick a sense; click a bubble to change it. </span>Combine with <code>+</code> <code>-</code> <code>*</code> <code>/</code> and parentheses; functions are in the formula reference.</span></p>
+      <div class="chips" id="ex"></div>
+      <div class="opts">
+        <label><input type="checkbox" id="hide" checked> Hide words used in the formula</label>
+        <label class="wonly"><input type="checkbox" id="rare1"> Include rare words in results</label>
+      </div>
+      <div class="msg" id="m1"></div>
+    </section>
+    <section class="card f-map out">
+      <div class="key"><span style="--c:var(--word)">in formula</span><span style="--c:var(--acc)">result</span><span style="--c:var(--ink)">nearest</span></div>
+      <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Two-dimensional view of the vectors involved"></svg></div>
+      <div class="cap" id="cap"></div>
+    </section>
+    <section class="card f-res out"><ol class="res" id="r1"></ol><div id="sc1"></div></section>
+  </div>
+
+  <div class="panel" id="tab-solve" role="tabpanel" aria-labelledby="t-solve">
+  <section class="card">
+    <h2>Solve</h2>
+    <p class="sub"><span class="demo-only">Declare unknowns, then write a system: conditions (equations with <code>=</code>, inequalities with <code>&lt;=</code> or <code>&gt;=</code>) and, if you like, one objective to maximize or minimize. A word unknown ranges over the vocabulary, a number unknown over all real numbers. When the conditions can't all hold at once, they're met as nearly as possible: the smallest sum of squared errors.</span><span class="plain-only">Declare unknowns, then add conditions (<code>=</code>, <code>&lt;=</code>, <code>&gt;=</code>) and at most one objective. Word unknowns range over the vocabulary, number unknowns over the reals. If the conditions can't all hold, the sum of squared errors is minimized.</span></p>
+    <div class="row2">
+      <div>
+        <div class="lab">Unknowns</div>
+        <div class="vars" id="svars"></div>
+        <div class="vadd"><input type="text" id="svname" maxlength="8" placeholder="name" aria-label="Name of a new unknown" autocomplete="off" spellcheck="false"><select id="svkind" aria-label="Kind of the new unknown"><option value="word">word</option><option value="num">number</option></select><button type="button" class="chip" id="svadd">Add unknown</button></div>
+        <div class="labrow" style="margin-top:16px"><div class="lab">System</div><span class="sysopts"><label title="Give each condition a weight, or make it hard: it must hold exactly whenever some answer allows it"><input type="checkbox" id="sweights"> Weights and hard conditions</label><button type="button" class="reflink">Formula reference</button></span></div>
+        <div id="srows"></div>
+        <div class="opts" style="margin-top:6px"><button type="button" class="chip" id="saddc">+ Condition</button><button type="button" class="chip" id="saddo">+ Objective</button></div>
+        <div class="lab demo-only" style="margin-top:14px">Examples</div>
+        <div class="chips" id="sex" style="margin-top:4px"></div>
+        <div class="opts">
+          <label>Compare vectors by <select id="scmp"><option value="cos" selected>direction (cosine)</option><option value="dist">distance</option></select></label>
+          <label class="prl" id="sstrl">Conditions vs. objective <input type="range" id="sstr" min="0" max="100" step="1" value="50"><span id="sstrv"></span></label>
+          <label><input type="checkbox" id="sskip" checked> Skip words already in the system</label>
+          <label class="wonly"><input type="checkbox" id="srare"> Include rare words</label>
+        </div>
+        <div class="formula" style="margin-top:12px"><button type="button" class="go" id="sgo">Solve</button></div>
+        <div class="msg" id="m7"></div>
+      </div>
+      <div id="sout"></div>
+    </div>
+  </section>
+  </div>
+
+  <div class="panel" id="tab-axes" role="tabpanel" aria-labelledby="t-axes">
+  <section class="card">
+    <h2>Axes</h2>
+    <p class="sub"><span class="demo-only">Choose the two ends of a direction and place words along it. With one axis, a word's coordinate is its cosine with the direction. With two, each word is projected onto the plane through both directions, and its coordinates are how much of each direction makes up that projection. An end can be a word, a formula like <code>king - queen</code>, or several of either separated by commas, which are averaged (several words make a steadier end than one). Words with no operators between them are averaged too. The direction runs from the left (or bottom) end to the right (or top) end, so 0 means a word doesn't lean either way.</span><span class="plain-only">Place words along one or two directions, each running from its first end to its second. An end is a word, a formula, or several of either (averaged). With one axis, a word's coordinate is its cosine with the direction; with two, its coordinates are the components of its projection onto the plane of the two directions.</span></p>
+    <div class="row2">
+      <div>
+        <div class="labrow"><div class="lab">Horizontal axis</div><button type="button" class="reflink">Formula reference</button></div>
+        <div class="ends">
+          <div class="tfw"><div class="tf" id="axL" role="textbox" aria-label="Left end of the horizontal axis" spellcheck="false" data-ph="Left end, e.g. woman"></div></div>
+          <span class="arr" aria-hidden="true">→</span>
+          <div class="tfw"><div class="tf" id="axR" role="textbox" aria-label="Right end of the horizontal axis" spellcheck="false" data-ph="Right end, e.g. man"></div></div>
+        </div>
+        <div class="lab" style="margin-top:12px">Vertical axis (optional)</div>
+        <div class="ends">
+          <div class="tfw"><div class="tf" id="ayL" role="textbox" aria-label="Bottom end of the vertical axis" spellcheck="false" data-ph="Bottom end"></div></div>
+          <span class="arr" aria-hidden="true">↑</span>
+          <div class="tfw"><div class="tf" id="ayR" role="textbox" aria-label="Top end of the vertical axis" spellcheck="false" data-ph="Top end"></div></div>
+        </div>
+        <label class="lab" id="awLab" style="margin-top:12px">Words to place</label>
+        <div class="tfw"><div class="tf multi" id="aw" role="textbox" aria-labelledby="awLab" spellcheck="false" data-ph="Type words…"></div></div>
+        <div class="chips" id="aex"></div>
+        <div class="opts">
+          <label><input type="checkbox" id="aperp"> Draw the axes at right angles</label>
+          <label><input type="checkbox" id="aref"> Show the axis words</label>
+          <button type="button" class="chip" id="aclear">Clear all</button>
+        </div>
+        <div class="msg" id="m4"></div>
+        <p class="note demo-only">Directions learned from text carry the text's associations, including stereotypes and names: clementine leans feminine mostly because Clementine is a woman's name. Labels at the ends of the plot show each box exactly as typed.</p>
+      </div>
+      <div class="out"><div class="key"><span class="bandkey">typical range</span><span style="--c:var(--acc)">your words</span><span style="--c:var(--word)">axis words</span></div><div class="fig" id="afig"><svg id="asvg" role="img" aria-label="Words placed along the chosen directions"></svg></div><div class="cap" id="acap"></div></div>
+    </div>
+    <div class="scroll out" style="margin-top:14px"><table id="atab"></table></div>
+  </section>
+  </div>
+
+  <div class="panel" id="tab-plot" role="tabpanel" aria-labelledby="t-plot">
+  <section class="card">
+    <h2>Plot</h2>
+    <p class="sub"><span class="demo-only">Place words by any two number-valued formulas of a word <i>w</i>, such as <code>sim(w, man - woman)</code> or <code>norm(w + tree)</code>. Unlike Axes, the two numbers needn't come from directions, so they're simply plotted at right angles, each on its own scale. Ticking "Show common words" adds 2,000 common words in gray, for a sense of where ordinary words fall.</span><span class="plain-only">Place words by one or two number-valued formulas of the word <i>w</i>, each on its own scale.</span></p>
+    <div class="lay figfirst">
+      <div class="l-in">
+        <div class="labrow"><label class="lab" id="qxLab">Across: a formula in <i>w</i></label><button type="button" class="reflink">Formula reference</button></div>
+        <div class="tfw"><div class="tf" id="qx" role="textbox" aria-labelledby="qxLab" spellcheck="false" data-ph="e.g. sim(w, hot)"></div></div>
+        <label class="lab" id="qyLab" style="margin-top:12px">Up: a formula in <i>w</i> (optional)</label>
+        <div class="tfw"><div class="tf" id="qy" role="textbox" aria-labelledby="qyLab" spellcheck="false" data-ph="e.g. sim(w, cold)"></div></div>
+        <label class="lab" id="qwLab" style="margin-top:12px">Words to place</label>
+        <div class="tfw"><div class="tf multi" id="qw" role="textbox" aria-labelledby="qwLab" spellcheck="false" data-ph="Type words…"></div></div>
+        <div class="chips" id="qex"></div>
+        <div class="opts">
+          <label><input type="checkbox" id="qcloud"> Show common words in gray</label>
+          <label><input type="checkbox" id="qband" checked> Typical range</label>
+        </div>
+        <div class="opts pareto">
+          <label title="Words that no other word beats on both formulas"><input type="checkbox" id="qpar"> Pareto front</label>
+          <span class="pdirs"><label>across: <select id="qd1"><option value="max">larger is better</option><option value="min">smaller is better</option></select></label>
+          <label>up: <select id="qd2"><option value="max">larger is better</option><option value="min">smaller is better</option></select></label>
+          <label><select id="qpool"><option value="all">from the whole vocabulary</option><option value="mine">among my words only</option></select></label></span>
+        </div>
+        <div class="msg" id="m8"></div>
+        <p class="note"><span class="demo-only">A word is <b>beaten</b> if another word is at least as good on both formulas and better on one; the <b>Pareto front</b> is the words nothing beats, the best trade-offs. Maximizing any weighted sum of the two formulas, or one formula with a floor on the other, always picks a word on the front.</span><span class="plain-only">The <b>Pareto front</b> is the words that no other word matches on both formulas while beating on one.</span></p>
+        <p class="note"><span class="demo-only">Type <code>w</code> and it becomes the variable bubble. Formulas may use everything the Formula tab allows except <code>center</code> and <code>median</code> of expressions containing <i>w</i>.</span><span class="plain-only"><code>w</code> is the word being placed. <code>center</code> and <code>median</code> can't contain <i>w</i>.</span></p>
+      </div>
+      <div class="l-fig"><div class="key"><span class="bandkey">typical range</span><span style="--c:var(--acc)">your words</span><span style="--c:var(--mute)" id="qkc" hidden>common words</span><span style="--c:var(--g3)" id="qkp" hidden>Pareto front</span></div><div class="fig" id="qfig"><svg id="qsvg" role="img" aria-label="Words placed by the two formulas"></svg></div><div class="cap" id="qcap"></div></div>
+      <div class="l-out"><div class="scroll"><table id="qtab"></table></div></div>
+    </div>
+  </section>
+  </div>
+
+  <div class="panel" id="tab-eigen" role="tabpanel" aria-labelledby="t-eigen">
+  <section class="card">
+    <h2>Eigenvectors of a set</h2>
+    <p class="sub"><span class="demo-only">Enter a set of words and find the directions that organize it. <b>Principal components</b> are the eigenvectors of the set's covariance: the axes along which the words vary most, like Axes but discovered from the data, each with the share of the variation it explains. <b>Clusters</b> come from the eigenvectors of the similarity matrix (every pair's cosine): a few large eigenvalues mean that many clusters, and each eigenvector puts its weight on one of them. Bars run right for positive weights and left for negative, so an eigenvector that contrasts two groups shows them on opposite sides.</span><span class="plain-only"><b>Covariance</b>: the principal components of the centered set, each with its share of the variation. <b>Similarity</b>: the eigenvectors of the matrix of cosines, with each word's weight as a signed bar.</span></p>
+    <div class="lay">
+      <div class="l-in">
+        <div class="labrow"><label class="lab" id="ewLab">Words</label><button type="button" class="reflink">Formula reference</button></div>
+        <div class="tfw"><div class="tf multi" id="ew" role="textbox" aria-labelledby="ewLab" spellcheck="false" data-ph="Type words…"></div></div>
+        <div class="chips" id="eex"></div>
+        <div class="opts"><label>Matrix <select id="emat"><option value="cov" selected>covariance: principal components</option><option value="sim">similarity: clusters</option></select></label><label>Show <select id="eshow"><option value="4" selected>first 4</option><option value="8">first 8</option><option value="all">all</option></select></label></div>
+        <div class="msg" id="m9"></div>
+        <p class="note"><span class="demo-only">An eigenvector's sign is arbitrary (v and −v are both eigenvectors); here each is turned so the first word you listed comes out positive. The same directions are available in any formula as <code>pc(n, word, word, …)</code>, so <code>dot(w, pc(1, …))</code> in Plot or Solve measures a word along the set's first principal component.</span><span class="plain-only">Signs are chosen so the first word listed is positive. <code>pc(n, word, word, …)</code> gives the same directions in formulas.</span></p>
+      </div>
+      <div class="l-fig"><div class="lab">Eigenvalues</div><div id="espec"></div><div class="cap" id="ecap"></div></div>
+      <div class="l-out" id="eout"></div>
+    </div>
+  </section>
+  </div>
+
+  <div class="panel" id="tab-bridge" role="tabpanel" aria-labelledby="t-bridge">
+  <section class="card">
+    <h2>Bridge words</h2>
+    <p class="sub"><span class="demo-only">Find a word that belongs with every clue. A candidate's score is a kind of average of its cosines with the clues, and the controls choose which average; every choice is shown on one cosine scale. With <b>two poles</b>, α sets how much a weak link to any one clue hurts (α = 1 is the geometric mean of the cosines, α = 2 the harmonic mean) and β how little extra a very strong link earns (along the α = 0 edge, β = 1 ranks like the power mean of distances with p = 4); toward the far corner only the weakest link counts. With a <b>moving anchor</b>, each cosine's distance from an anchor point t is averaged: t = 0 gives power means of the cosines, t = 1 power means of the distances, and an anchor far away, at the top of the arc, a soft minimum. Its strength κ sets how hard the score leans toward the weakest link.<span class="sonly"> Clues are words, not senses: each clue counts at whichever of its senses fits the candidate best, so the tool finds the context where the link is strongest and shows which senses won.</span></span><span class="plain-only">Rank words by a mean M of their cosines cᵢ with the clues. <b>Two poles</b>: u(M) is the average of u(cᵢ), where u′(c) = c<sup>−α</sup>(1 − c)<sup>β</sup>. <b>Moving anchor</b>: M is the power mean of |cᵢ − t| measured back from an anchor t, which moves from 0 through ±∞ to 1, with the exponent set by the strength κ (the curvature at c = ½). Where a score needs positive cosines, negative ones count as 0.<span class="sonly"> Each clue counts at its best-fitting sense.</span></span></p>
+    <div class="row2">
+      <div>
+        <label class="lab" id="cluesLab">Clues (two or more)</label>
+        <div class="tfw"><div class="tf" id="clues" role="textbox" aria-labelledby="cluesLab" spellcheck="false" data-ph="Type two or more words…"></div></div>
+        <div class="chips" id="bex"></div>
+        <label style="margin-top:16px;display:block">Score <select id="bscore"><option value="beta" selected>two poles (α, β)</option><option value="anchor">moving anchor</option></select></label>
+        <div class="bfam" data-fam="beta"><div class="sqbox">
+          <svg id="bsq" class="bsq" width="230" height="230" role="slider" tabindex="0" aria-label="α and β: drag, or use the arrow keys"></svg>
+          <div class="sqnums"><label>α <input id="ba" value="0" inputmode="decimal" autocomplete="off"></label><label>β <input id="bb" value="1" inputmode="decimal" autocomplete="off"></label>
+          <span class="note">α: weak-link penalty<br>β: strong-link discount<br>Type ∞ for no limit.</span>
+          <div class="bpre" id="bpreB"></div></div></div></div>
+        <div class="bfam" data-fam="anchor" hidden><div class="sqbox">
+          <svg id="barc" class="barc" width="230" height="214" role="slider" tabindex="0" aria-label="Anchor: drag, or use the arrow keys"></svg><input type="hidden" id="bpsi" value="135">
+          <div class="sqnums"><label for="bk">Strength κ</label><div class="prange"><input type="range" id="bk" min="0" max="1" step="0.005" value="0.5"><span class="pval" id="bkv">2</span></div>
+          <span class="note" id="barcinfo"></span><div class="bpre" id="bpreA"></div></div></div></div>
+        <div class="opts" style="margin-top:4px">
+          <label class="wonly"><input type="checkbox" id="bctr" checked> Center the space</label>
+          <label class="wonly gonly"><input type="checkbox" id="bcom" checked> Skip generic words (close to <i>μ</i>)</label>
+          <label class="wonly"><input type="checkbox" id="rare3"> Include rare words in results</label>
+          <label class="sonly"><input type="checkbox" id="bcmp" checked> Skip compounds containing a clue</label>
+          <label class="sonly prl">Prefer common senses <input type="range" id="bprior" min="0" max="100" step="1" value="0"><span id="bprv">off</span></label>
+          <label class="sonly">Parts of speech <select id="bpos"><option value="">All</option><option value="n" selected>Nouns</option><option value="v">Verbs</option><option value="as">Adjectives</option><option value="r">Adverbs</option></select></label>
+        </div>
+        <div class="msg" id="m3"></div>
+        <p class="note wonly"><span class="demo-only">Centering subtracts <i>μ</i>, the average word vector, before comparing. Without it, vague words like "the" or "near" sit moderately close to everything and win under large p. "Skip generic words" drops the words whose cosine with <i>μ</i> is above 0.5 (669 in GloVe, nearly all function words like "but" and "because"; none in Numberbatch). Wordplay bridges (sun + flower → sunflower) are out of reach: these vectors know meaning, not spelling.</span><span class="plain-only">"Center the space" subtracts <i>μ</i>, the average word, first. "Skip generic words" drops the words whose cosine with <i>μ</i> is above 0.5 (669 in GloVe, none in Numberbatch).</span></p>
+        <p class="note sonly"><span class="demo-only">Candidates are words, and each clue may link to a different sense of the answer (violin ↔ bow the stick, arrow ↔ bow the weapon), the way people solve these. "Prefer common senses" charges each sense λ·ln(1/P(sense | word)) in cosine units, with P from WordNet's SemCor counts; at 0 the scores are pure geometry. Sense vectors measure "is a kind of" similarity more than association, so links like spider ↔ web, which rest on what spiders make, are found better in Words mode.</span><span class="plain-only">"Prefer common senses" adds λ·ln(1/P(sense | word)) to each sense's distance, with P from SemCor counts.</span></p>
+      </div>
+      <ol class="res" id="r3"></ol>
+    </div>
+  </section>
+  </div>
+
+  <div class="panel" id="tab-groups" role="tabpanel" aria-labelledby="t-groups">
+  <section class="card">
+    <h2>Groups</h2>
+    <p class="sub"><span class="demo-only">Split words into groups of sizes you choose, so that every group is as tight as possible. Each word is measured from the p-center of its own group, as in Centers of a set, and the split with the smallest power mean of those distances, (Σ d<sub>i</sub><sup>p</sup> / n)<sup>1/p</sup>, wins. At p = 2 that's the smallest sum of squared distances; at p = ∞ each group gets the smallest ball around it and the largest ball is made as small as possible. Odd one out is a split into all but one and one; Connections is four groups of four.<span class="sonly"> Each word may use a different sense in each group it's tried in, so "bass" can sit with the fish in one split and with the instruments in another.</span></span><span class="plain-only">Split words into groups of the chosen sizes, minimizing the power mean of each word's distance to its group's p-center, (Σ d<sub>i</sub><sup>p</sup> / n)<sup>1/p</sup>.<span class="sonly"> A word may use a different sense in each group.</span></span></p>
+    <div class="lay">
+      <div class="l-in">
+        <label class="lab" id="gwLab">Words</label>
+        <div class="tfw"><div class="tf multi" id="gw" role="textbox" aria-labelledby="gwLab" spellcheck="false" data-ph="Type words…"></div></div>
+        <div class="chips" id="gex"></div>
+        <div class="lab" style="margin-top:16px">Group sizes</div>
+        <div class="gnl" id="gnl"></div>
+        <div class="gsz" id="gsz"></div>
+        <div class="chips" id="gpre"></div>
+        <label for="gp" style="margin-top:16px">Power p</label>
+        <div class="prange"><input type="range" id="gp" min="0" max="100" step="1" value="50"><span class="pval" id="gpv">2</span></div>
+        <div class="opts" style="margin-top:4px">
+          <label><input type="checkbox" id="ginf"> p = ∞</label>
+          <label class="wonly"><input type="checkbox" id="gctr" checked> Center the space</label>
+          <label class="sonly prl">Prefer common senses <input type="range" id="gprior" min="0" max="100" step="1" value="0"><span id="gprv">off</span></label>
+        </div>
+        <div class="msg" id="m5"></div>
+      </div>
+      <div class="l-fig"><div id="gfig"><svg id="gsvg" role="img" aria-label="Similarity between every pair of words, ordered by the best split"></svg></div><div class="cap" id="gcap"></div></div>
+      <div class="l-out">
+    <ol class="res parts" id="r5"></ol>
+    <p class="note"><span class="demo-only">The search is exact. Every possible group is scored once (for 16 words in fours, that's 1,820 groups), then splits are built one group at a time: the first word not yet placed tries its tightest groups first, and a partial split is dropped as soon as it can't beat the best ones found, so most of the possible splits are never visited.<span class="wonly"> As in Bridge, distances are measured with <i>μ</i> subtracted unless you untick "Center the space". Wordplay categories (words that come before "ball") are out of reach: these vectors know meaning, not spelling.</span><span class="sonly"> "Prefer common senses" charges each sense λ·ln(1/P(sense | word)), as in Bridge.</span></span><span class="plain-only">The search is exact.<span class="wonly"> Distances are measured in the centered space unless "Center the space" is off.</span><span class="sonly"> "Prefer common senses" works as in Bridge.</span></span></p>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <div class="panel" id="tab-paths" role="tabpanel" aria-labelledby="t-paths">
+  <section class="card">
+    <h2>Paths</h2>
+    <p class="sub"><span class="demo-only">Find a chain of words from one word to another in which every step goes to a close neighbor: from a word to one of its k nearest neighbors, or to a word that has it among its own. A route costs Σ d<sup>p</sup> over its steps d. p = 1 is the shortest route; smaller p favors a few long jumps, larger p prefers many short steps, and p = ∞ makes the longest single step as short as possible. The neighbor rule is what makes this interesting: without it, going straight there would always be shortest at p ≤ 1.<span class="sonly"> Each end can start or finish at any of its senses, and the chain moves between senses, so "caterpillar" can set off as the larva rather than the company.</span></span><span class="plain-only">Find the chain from one word to the other that minimizes Σ d<sup>p</sup> over its steps, where each step joins a word and one of its k nearest neighbors (in either direction). p = ∞ minimizes the longest step.<span class="sonly"> Each end may use any of its senses.</span></span></p>
+    <div class="lay">
+      <div class="l-in">
+        <div class="ends">
+          <div><label class="lab" id="paLab">From</label><div class="tfw"><div class="tf" id="pa" role="textbox" aria-labelledby="paLab" spellcheck="false" data-ph="e.g. caterpillar"></div></div></div>
+          <span class="arr" aria-hidden="true" style="margin-top:26px">→</span>
+          <div><label class="lab" id="pbLab">To</label><div class="tfw"><div class="tf" id="pb" role="textbox" aria-labelledby="pbLab" spellcheck="false" data-ph="e.g. butterfly"></div></div></div>
+        </div>
+        <div class="chips" id="pex"></div>
+        <label for="pp" style="margin-top:16px">Power p</label>
+        <div class="prange"><input type="range" id="pp" min="0" max="100" step="1" value="33"><span class="pval" id="ppv">2</span></div>
+        <div class="opts" style="margin-top:4px">
+          <label><input type="checkbox" id="ppinf"> p = ∞</label>
+          <label>Neighbors per word <select id="pk"><option>5</option><option selected>10</option><option>20</option></select></label>
+        </div>
+        <div class="msg" id="m6"></div>
+        <div id="r6" style="margin-top:8px"></div>
+      </div>
+      <div class="l-fig"><div id="pfig"><svg id="psvg" role="img" aria-label="How far each route strays from the straight line between the two words"></svg></div><div class="cap" id="pcap"></div></div>
+      <div class="l-out">
+    <h2 style="font-size:18px">How the route changes with p</h2>
+    <div class="scroll"><table id="psw"></table></div>
+    <p class="note"><span class="demo-only">Click a row to use that p.<span class="wonly"> Steps run among the 50,000 most common words, measured with <i>μ</i> subtracted as in Bridge, and generic words are skipped; a rarer word can still be an end. A word with several meanings is one vector here, so a route can change meaning mid-way: caterpillar the company, then other companies, then a swimming stroke.</span><span class="sonly"> Steps run among all 117,659 senses. Neighbors come from single senses, before any merging by the Sense detail slider, which only changes the labels.</span></span><span class="plain-only">Click a row to use that p.<span class="wonly"> Steps run among the 50,000 most common words, in the centered space, skipping generic words.</span><span class="sonly"> Steps run among all 117,659 senses.</span></span></p>
+      </div>
+    </div>
+  </section>
+  </div>
+
+  <div class="panel" id="tab-centers" role="tabpanel" aria-labelledby="t-centers">
+  <section class="card">
+    <h2>Centers of a set</h2>
+    <p class="sub"><span class="demo-only">The point x that minimizes Σ ‖x − v<sub>i</sub>‖<sup>p</sup> over your words. p = 2 is the mean, p = 1 the geometric median, p = ∞ the center of the smallest enclosing ball. Below p = 1 the problem isn't convex, so the center tends to snap onto one of the words.</span><span class="plain-only">The point x that minimizes Σ ‖x − v<sub>i</sub>‖<sup>p</sup> over your words: p = 2 is the mean, p = 1 the geometric median, p = ∞ the center of the smallest enclosing ball.</span></p>
+    <div class="row2">
+      <div>
+        <label class="lab" id="setLab">Words</label>
+        <div class="tfw"><div class="tf multi" id="set" role="textbox" aria-labelledby="setLab" spellcheck="false" data-ph="Type words…"></div></div>
+        <label for="p" style="margin-top:14px">Power p</label>
+        <div class="prange"><input type="range" id="p" min="0" max="100" step="1" value="50"><span class="pval" id="pv">2</span></div>
+        <div class="opts" style="margin-top:4px"><label><input type="checkbox" id="pinf"> p = ∞</label><label><input type="checkbox" id="hide2" checked> Hide the input words</label><label class="wonly"><input type="checkbox" id="rare2"> Include rare words in results</label></div>
+        <div class="msg" id="m2"></div>
+        <div class="lab out" style="margin-top:6px">Cosine from the center to each input</div>
+        <div class="pull" id="pull"></div>
+      </div>
+      <ol class="res" id="r2"></ol>
+    </div>
+    <h2 class="out" style="margin-top:30px;font-size:18px">How the top 3 shift with p</h2>
+    <div class="scroll out"><table id="sweep"></table></div>
+  </section>
+
+  </div>
+
+  <div class="panel" id="tab-reference" role="tabpanel" aria-labelledby="t-reference">
+  <section class="card" id="refcard">
+    <h2>Formula reference</h2>
+      <div class="ref">
+        <div><code>a + b</code>, <code>a - b</code>: add or subtract vectors</div>
+        <div><code>0.5*a</code>, <code>a/3</code>: scale a vector</div>
+        <div><code>( … )</code>: group, e.g. <code>germany + (rome - italy)</code></div>
+        <div><code>mean(a, b, c)</code>: average of the vectors</div>
+        <div><code>median(a, b, c)</code>: geometric median (p = 1)</div>
+        <div><code>center(p, a, b, …)</code>: p-power center; p may be <code>inf</code></div>
+        <div><code>sim(a, b)</code>: cosine similarity of two vectors (a number)</div>
+        <div><code>unit(a)</code>: rescale a to length 1</div>
+        <div><code>norm(a)</code>: the length of a (a number); every word has length 1</div>
+        <div><code>dist(a, b)</code>: the distance between a and b, <code>norm(a - b)</code>; for two words it's √(2 − 2·sim(a, b)), from 0 (same) to 2 (opposite)</div>
+        <div><code>dot(a, b)</code>: dot product (a number); for words it equals <code>sim</code></div>
+        <div><code>angle(a, b)</code>: the angle between two vectors, in degrees</div>
+        <div><code>rotate(x, a, b)</code>: x turned by the rotation that carries a's direction onto b's. The turn happens in the plane of a and b; the part of x perpendicular to that plane doesn't move, and x keeps its length</div>
+        <div><code>rotate(x, a, b, θ)</code>: x turned by θ degrees in the plane of a and b, in the direction from a toward b; <code>θ = angle(a, b)</code> gives the rotation above, and 180 flips the part of x in that plane</div>
+        <div><code>pc(n, a, b, …)</code>: the n-th principal component of the listed words (a unit direction; see the Eigen tab), turned so that the first word is on its positive side</div>
+        <div><code>basis(n)</code>: the n-th standard basis vector, n = 1 … 300; <code>dot(x, basis(n))</code> is x's n-th coordinate. The coordinate axes themselves carry little meaning: rotating every vector the same way would describe the same words.</div>
+        <div><code>2^3</code>, <code>π</code> (type <code>pi</code> and pick it): powers and the number π</div>
+        <div><code>abs sqrt exp ln log sin cos tan asin acos atan</code>: calculator functions of a number (<code>log</code> is base 10, angles in radians); <code>deg(x)</code> turns radians into degrees; <code>min( )</code>, <code>max( )</code> of numbers</div>
+        <div><b>Weights and hard conditions</b> (Solve): each condition counts as weight·(error)<sup>2</sup>, or, if hard, must hold exactly whenever some answer allows it. Without the box ticked, equations have weight 1 and inequalities are hard.</div>
+        <div><b>Unknowns</b> (Solve and Plot): names you declare, such as <code>x</code>, become dashed bubbles. A word unknown stands for any vocabulary entry; a number unknown for any number.</div>
+        <div><code>a = b</code>, <code>a &lt;= b</code>, <code>a &gt;= b</code> (Solve): conditions. Two vectors are equal when they point the same way (or, if you choose distance, when they coincide); inequalities compare numbers.</div>
+        <div><b>Word bubbles</b>: in Words mode, and for Bridge clues in both modes. A word becomes a bubble when you finish it with a space, comma, operator or Enter, but only if it's in the vocabulary.</div>
+        <div><i>μ</i>: the average word, the mean of the 20,000 most common word vectors (Words mode). Type <code>avg</code> and pick it from the list. Its nearest words are function words like "but" and "because"; <code>sim(x, μ)</code> measures how generic x is, and <code>x - μ</code> pushes x toward more specific words.</div>
+        <div><b>Sense bubbles</b>: in Word senses mode, for the formula and centers. Typing a word lists its senses with their definitions; the one you pick becomes the bubble.</div>
+      </div>
+      <p style="margin-top:16px"><b>About unit().</b> Results are ranked by cosine, so the length of the final result never matters and <code>unit(…)</code> around a whole formula changes nothing. Inside a sum it does matter: <code>king + t*unit(woman - man)</code> walks exactly distance t along the woman − man direction, whatever that difference's own length. Try t = 0.5, then 1.5, which overshoots past queen toward "mother" and "her".</p>
+      <p>Each word vector is scaled to length 1 before any arithmetic, as gensim does. Hiding the formula's words matters: without it, <code>king - man + woman</code> often returns <code>king</code> first. Click any result to add it to the formula as a bubble.</p>
+      <p><b>About the map.</b> It shows a flat slice of a 300-dimensional space, chosen so that the distances from the result to its neighbors keep the ranked order as well as possible, with the top of the list weighted most. Both axes use the same scale. The caption says how much of the order survived.</p>
+      <p style="color:var(--mute);font-size:14px">Words: GloVe 6B (Wikipedia 2014 + Gigaword 5, Stanford NLP), 300 dimensions, the 200,000 most frequent plain lowercase words at 8-bit precision. Any of them can be used in a formula; results come from the 100,000 most common unless you tick "Include rare words," since rare words have noisier vectors.</p>
+      <p style="color:var(--mute);font-size:14px">Word senses: LMMS-SP synset vectors (Loureiro, Jorge &amp; Camacho-Collados, 2022), BERT-large, the authors' own 300-dimension version, one vector for each of WordNet 3.0's 117,659 synsets, with WordNet definitions. They're centered before storing (raw, two random senses average a cosine of 0.64) and kept at 8-bit precision.</p>
+      <p style="color:var(--mute);font-size:14px">Words, Numberbatch: ConceptNet Numberbatch 19.08 (English), 300 dimensions, built from word2vec and GloVe vectors combined with the ConceptNet knowledge graph, so it reflects links in meaning and common sense more than words appearing together in news. Kept: the 106,372 single words that are also among the 200,000 GloVe words, ordered by their GloVe frequency (Numberbatch has no frequency order of its own), at 8-bit precision. Multiword terms such as <i>ice_cream</i> are left out.</p>
+      <h3 id="licenses" style="margin-top:22px;font-size:16px">Data credits and licenses</h3>
+      <ul class="lic">
+        <li><b>GloVe 6B</b>, by Jeffrey Pennington, Richard Socher and Christopher D. Manning, Stanford NLP (2014), <a href="https://nlp.stanford.edu/projects/glove/">nlp.stanford.edu/projects/glove</a>. Released under the <a href="https://opendatacommons.org/licenses/pddl/1-0/">Open Data Commons Public Domain Dedication and License v1.0</a>.</li>
+        <li><b>ConceptNet Numberbatch.</b> This data contains semantic vectors from ConceptNet Numberbatch, by Luminoso Technologies, Inc. You may redistribute or modify the data under the terms of the <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC-By-SA 4.0 license</a>. The Numberbatch files used here (<code>data/numberbatch/</code>) are adapted from <a href="https://github.com/commonsense/conceptnet-numberbatch">the original</a>: single English words only, reordered by GloVe frequency, rescaled and stored at 8-bit precision. They are released under the same license; see <a href="data/numberbatch/LICENSE.txt">their license file</a>. Robyn Speer, Joshua Chin and Catherine Havasi, ConceptNet 5.5: An Open Multilingual Graph of General Knowledge, AAAI 2017.</li>
+        <li><b>LMMS-SP sense vectors</b>, by Daniel Loureiro, Alípio Mário Jorge and Jose Camacho-Collados, LMMS Reloaded: Transformer-based Sense Embeddings for Disambiguation and Beyond, Artificial Intelligence 305 (2022), <a href="https://github.com/danlou/LMMS">github.com/danlou/LMMS</a>. The vectors used are the authors' 300-dimension BERT-large synset vectors from <a href="https://doi.org/10.6084/m9.figshare.21975734.v1">their figshare release</a>.</li>
+        <li><b>WordNet 3.0</b> supplies the senses, definitions and sense frequencies in Word senses mode. WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. <a href="data/senses/WORDNET-LICENSE.txt">License and disclaimer</a>.</li>
+      </ul>
+      <p style="color:var(--mute);font-size:14px">The page's own code doesn't depend on any of these licenses; each set of data files keeps the license of its source.</p>
+  </section>
+  </div>
+
+</div></main>
+<dialog id="refdlg" aria-labelledby="refdlgh"><div class="dlghead"><h2 id="refdlgh">Formula reference</h2><button type="button" class="chip" id="refclose">Close</button></div><div id="refbody"></div></dialog>
+<footer><div class="wrap credits">Data: GloVe (public domain) · ConceptNet Numberbatch by Luminoso Technologies, Inc., adapted, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · LMMS-SP by Loureiro, Jorge &amp; Camacho-Collados · WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. <a href="#reference" class="tolic">Credits and licenses</a></div><div class="wrap">How it works: <a href="docs/word-arithmetic.pdf">algorithms and design decisions</a> (PDF, 22 pages) · <a href="index.html" class="demo-only">Plain version, without examples</a><a href="index.html?demo" class="plain-only">Demo with examples</a></div></footer>
+
+<script src="js/spaces.js"></script>
+<script src="js/bubbles.js"></script>
+<script src="js/parser.js"></script>
+<script src="js/fields.js"></script>
+<script src="js/formula.js"></script>
+<script src="js/bridge.js"></script>
+<script src="js/groups.js"></script>
+<script src="js/paths.js"></script>
+<script src="js/centers.js"></script>
+<script src="js/axes.js"></script>
+<script src="js/examples.js"></script>
+<script src="js/modes.js"></script>
+<script src="js/symbolic.js"></script>
+<script src="js/solve.js"></script>
+<script src="js/plot.js"></script>
+<script src="js/eigen.js"></script>
+<script src="js/links.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

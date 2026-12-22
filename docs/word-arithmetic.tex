@@ -1,0 +1,447 @@
+\documentclass[11pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[hidelinks]{hyperref}
+\definecolor{acc}{HTML}{1F7FCC}
+\hypersetup{colorlinks=true,linkcolor=acc,urlcolor=acc,citecolor=acc}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parskip}{4pt}
+
+\newtheorem{proposition}{Proposition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\vect}[1]{\mathbf{#1}}
+\newcommand{\x}{\vect{x}}
+\newcommand{\y}{\vect{y}}
+\newcommand{\w}{\vect{w}}
+\newcommand{\cc}{\vect{c}}
+\newcommand{\muv}{\boldsymbol{\mu}}
+\newcommand{\hx}{\hat{\vect{x}}}
+\newcommand{\hy}{\hat{\vect{y}}}
+\newcommand{\ip}[2]{\langle #1,#2\rangle}
+\DeclareMathOperator*{\argmin}{arg\,min}
+\DeclareMathOperator*{\argmax}{arg\,max}
+\DeclareMathOperator{\conv}{conv}
+
+\title{Word Arithmetic\\[4pt]\large Algorithms and design decisions}
+\author{}
+\date{Last updated December 22, 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Word Arithmetic is a single web page for doing arithmetic on word vectors (GloVe) and on word-sense vectors (LMMS-SP over WordNet). It has nine tabs: a formula evaluator with a map of the result's neighborhood, Solve (systems of equations with word and number unknowns), Axes, Plot, Bridge words, Groups (odd one out and Connections-style partitions), Paths (chains of neighboring words), Centers of a set, and a formula reference. This document records what each tool computes, how, and why the choices were made the way they were, including several that were reversed along the way. It is a description of a personal exploration tool, not a research contribution.
+\end{abstract}
+
+\tableofcontents
+
+\section{Data}
+
+\subsection{Words: GloVe}
+The word vectors are GloVe 6B, 300 dimensions \cite{glove}, trained on Wikipedia 2014 and Gigaword 5 and distributed with a 400{,}000-word vocabulary ordered by frequency. The build script (\texttt{build\_data.py}) keeps only plain lowercase tokens (the pattern \verb|^[a-z][a-z'\-]*[a-z]$| or a single letter) and stops after the first 200{,}000 such words. Every vector is scaled to unit length, as gensim does, so all similarities are cosines and every sum in a formula weights its terms by the coefficients typed, not by vector length.
+
+\paragraph{Precision.} Each unit row is stored in 8 bits: it is multiplied by $127/\max_j|x_j|$ and rounded, and the browser divides each decoded row by its own length again. Against the 32-bit originals the stored vectors have cosine at least $0.99979$ with their source (mean $0.99997$), and the cosine between two random words changes by $0.0005$ on average ($0.003$ at most in a sample of 20{,}000 pairs), far below any difference the tools report. The bytes are base64 text inside plain \texttt{<script>} files (\texttt{data/vec1.js} \dots\ \texttt{vec5.js}) rather than fetched binaries, so the page also works when opened straight from disk; five chunks keep every file under the 20\,MiB limit of the artifact host. Decoding runs in slices with \texttt{await} between them so the page stays responsive.
+
+\paragraph{Common and rare words.} Any of the 200{,}000 words can be typed, but result lists search only the 100{,}000 most frequent unless ``Include rare words'' is ticked: rare words have noisier vectors and otherwise crowd the lists with misspellings and fragments.
+
+\paragraph{The average word $\muv$.} $\muv$ is the mean of the 20{,}000 most common unit word vectors (not renormalized). Its nearest words are function words such as ``but'' and ``because'', which is why it serves as the ``generic direction'' below. It exists only in Words mode: sense vectors are stored already centered, so their mean is essentially zero.
+
+\subsection{Words: ConceptNet Numberbatch}
+The second word space is ConceptNet Numberbatch 19.08, English \cite{numberbatch}: 300-dimensional vectors built by combining word2vec and GloVe embeddings with the ConceptNet knowledge graph (``retrofitting''), so that words linked in the graph (a bat \emph{is a} mammal, \emph{is used for} hitting) are pulled together. It therefore reflects relatedness in meaning more than co-occurrence in news, and its cosines run higher: close neighbors sit around $0.8$, against $0.6$--$0.7$ in GloVe.
+
+Numberbatch has no frequency order of its own, so the build (\texttt{build\_numberbatch.py}) keeps the single words that are also among the 200{,}000 GloVe words and orders them by GloVe rank; that leaves 106{,}372 words, and ``common'' means the first 100{,}000 of them as before. Multiword terms (\emph{ice\_cream}) are left out because the input treats spaces as separators. Storage is as for GloVe. Numberbatch is close to centered already: its mean unit vector has length $0.14$, and no word has cosine above $0.5$ with it, so ``Skip generic words'' removes nothing here. The Paths graph is built the same way as for GloVe.
+
+\subsection{Word senses: LMMS-SP and WordNet}
+Sense mode uses the LMMS-SP synset vectors of Loureiro, Jorge and Camacho-Collados \cite{lmms}: one 300-dimensional vector (the authors' own reduced version, from BERT-large cased) for each of WordNet 3.0's 117{,}659 synsets \cite{wordnet}. Definitions, lemmas and parts of speech come from NLTK's WordNet.
+
+\paragraph{Name mapping.} About 1.3\% of the LMMS synset names, almost all adjective satellites, are numbered differently from NLTK's. Within each lemma the unmatched names on both sides pair up one-to-one when sorted by sense number, and are paired that way.
+
+\paragraph{Centering.} Raw LMMS vectors are strongly anisotropic: two random senses have mean cosine $0.64$, a known property of contextual embeddings \cite{ethayarajh}. With that offset every sense looks moderately similar to every other, which ruins nearest-neighbor lists and makes ``power mean'' scores nearly constant. The build therefore normalizes each vector, subtracts the mean unit vector, and normalizes again (after which random pairs average about 0), then stores 8-bit rows as for GloVe. This is the same idea as removing the common mean in \cite{allbutthetop}.
+
+\paragraph{Sense priors.} For each lemma $w$ the build stores its senses in WordNet's frequency order with a probability
+\[
+P(s\mid w)\;\propto\; \operatorname{count}_{\text{SemCor}}(s,w) + \frac{1}{\operatorname{rank}(s)} ,
+\]
+normalized over the lemma's senses. SemCor \cite{semcor} counts are sparse (``spider'' was tagged once in total), so the $1/\text{rank}$ term keeps unseen senses from getting probability zero and breaks ties in WordNet's order.
+
+\subsection{Sense groups (the ``Sense detail'' slider)}
+WordNet splits common words finely; ``bank'' has 18 noun and verb senses, several nearly identical in use. The Sense detail slider merges a lemma's senses by average-linkage agglomerative clustering on cosine similarity: repeatedly merge the two clusters with the largest mean pairwise cosine, provided it is at least a cutoff $\tau$ and both clusters have the same part of speech (adjective satellites count as adjectives). The slider position $t\in[0,100]$ gives $\tau = 0.4+0.006\,t$; $t=100$ turns merging off. The default $t=33$ gives $\tau = 0.60$, which reduces the most common words from 11.0 senses to 6.3 on average.
+
+A group's vector is the normalized mean of its members, its probability is the sum of their priors, and its \emph{lead} is the member with the largest prior; the lead's definition is the one shown. A group is labeled by the word and its members' sense numbers, e.g.\ ``bank 1,3,4''. Every tool in sense mode works with groups, so the slider changes results everywhere.
+
+\subsection{Licenses}
+Each set of data files keeps the license of its source; the page's own code does not depend on them.
+\begin{itemize}
+\item GloVe is released under the Open Data Commons Public Domain Dedication and License v1.0, which places no conditions on reuse.
+\item ConceptNet Numberbatch is released under CC BY-SA 4.0. The files in \texttt{data/numberbatch/} are an adaptation (English single words, reordered, rescaled, 8-bit), so they carry the same license, and each begins with the credit the authors ask for: ``This data contains semantic vectors from ConceptNet Numberbatch, by Luminoso Technologies, Inc. You may redistribute or modify the data under the terms of the CC-By-SA 4.0 license.''
+\item WordNet 3.0 requires its copyright notice and license, including the disclaimer, on every copy. The notice (``WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.'') is in the page footer and the full license is in \texttt{data/senses/WORDNET-LICENSE.txt}.
+\item LMMS-SP is credited in the page and here \cite{lmms}; the LMMS code is GPL v3, and the authors' figshare release of the vectors (doi:10.6084/m9.figshare.21975734.v1) lists no license, so permission to redistribute them has not been stated either way.
+\end{itemize}
+
+\section{Input: bubbles}
+\paragraph{Decision.} Every input field accepts only \emph{bubbles}: immutable chips standing for a vocabulary entry, joined by operators. An earlier version accepted plain words, \texttt{bank[money]}, and \texttt{pitcher (container)}; three syntaxes for one idea was confusing, and plain text gave no signal whether a word was valid. A bubble appears only for a word that exists, so what is typed is always valid.
+
+\begin{itemize}
+\item \textbf{Word bubbles} (Words mode; Bridge clues and Groups words in both modes). A word becomes a bubble when it is finished by a space, comma, operator or Enter and is in the vocabulary. Multiword entries (``ice cream'') are matched greedily, longest first; spaces may be typed inside them.
+\item \textbf{Sense bubbles} (sense mode formula, Axes, Centers). Typing a word lists its sense groups with share of uses and definition; the chosen group becomes a bubble showing only the word and sense numbers.
+\item \textbf{Dropdown.} An exact match is listed first; Enter or Tab takes the highlighted item; typing an operator takes it too and then types the operator. A hyphen is a minus sign only when a space precedes it, so hyphenated words survive.
+\item \textbf{Why Bridge and Groups take words, not senses.} Their whole point is to find \emph{which} sense makes the link; asking the user to pick senses first would answer the question for them.
+\item Each mode keeps its own field contents, since a word in one vocabulary may not exist in the other.
+\end{itemize}
+
+Internally a field serializes as text with \verb|{word}| for a word bubble, \verb|{word|\textbar\verb|syn1+syn2}| for a sense bubble or group, and \verb|{@avg}| for $\muv$.
+
+\section{Formulas}
+\subsection{Grammar and types}
+\begin{align*}
+\textit{expr} &\to \textit{term}\ \{(\texttt{+}\mid\texttt{-})\ \textit{term}\} &
+\textit{term} &\to \textit{unary}\ \{(\texttt{*}\mid\texttt{/})\ \textit{unary}\}\\
+\textit{unary} &\to (\texttt{-}\mid\texttt{+})\ \textit{unary} \mid \textit{atom}\\
+\textit{atom} &\to \text{number} \mid \text{bubble} \mid \muv \mid \texttt{(}\textit{expr}\texttt{)} \mid f\texttt{(}\textit{expr}\{\texttt{,}\textit{expr}\}\texttt{)}
+\end{align*}
+Values are vectors or numbers. Vectors add and subtract; a vector times or divided by a number scales; vector times vector is rejected with a pointer to \texttt{sim}. The functions are \texttt{mean} (the $p=2$ center), \texttt{median} ($p=1$), \texttt{center(p, \dots)} (any $p>0$ or \texttt{inf}), \texttt{sim(a,b)} (cosine, a number), \texttt{dot(a,b)}, \texttt{angle(a,b)} (degrees), \texttt{norm(a)}, \texttt{dist(a, b)} ($=\lVert a-b\rVert$, which for two unit vectors is $\sqrt{2-2\operatorname{sim}(a,b)}$), \texttt{unit} (rescale to length 1), \texttt{rotate(x, a, b)} and \texttt{rotate(x, a, b, $\theta$)} (Section~\ref{sec:rotate}), \texttt{pc(n, a, b, \dots)} (the $n$-th principal component of the listed words; Section~\ref{sec:eigen}) and \texttt{basis(n)}, the $n$-th standard basis vector ($n=1,\dots,300$), so that \texttt{dot(x, basis(n))} is $x$'s $n$-th coordinate. The coordinate axes themselves carry little meaning: GloVe's training objective depends only on dot products, so rotating every vector the same way gives an equally good embedding, and nothing singles out these axes. Numbers also take \texttt{\^{}} (right-associative and binding tighter than unary minus, so \texttt{-2\^{}2} is $-4$), $\pi$, and calculator functions: \texttt{abs}, \texttt{sqrt}, \texttt{exp}, \texttt{ln}, \texttt{log} (base 10), \texttt{sin}, \texttt{cos}, \texttt{tan}, \texttt{asin}, \texttt{acos}, \texttt{atan} (radians), \texttt{deg}, \texttt{min} and \texttt{max}. Because \texttt{pi}, \texttt{sin} or \texttt{log} are also words, a name counts as a function only when a parenthesis follows it, and $\pi$ is picked from the dropdown. In sense mode a bubble's vector is its group's vector.
+
+\subsection{Rotation}\label{sec:rotate}
+In three dimensions a rotation is described by an axis, but that works only because the plane perpendicular to the axis is two-dimensional. In $\mathbb R^{300}$ the vectors perpendicular to a single axis form a 299-dimensional space, and an axis no longer determines a rotation. What does is a plane and an angle: turn the plane by $\theta$ and leave its orthogonal complement fixed. So \texttt{rotate(x, a, b, $\theta$)} turns $x$ by $\theta$ degrees in the plane spanned by $a$ and $b$, in the direction from $a$ toward $b$. With Gram--Schmidt,
+\[u_1=\frac{a}{\lVert a\rVert},\qquad u_2=\frac{b-(b\cdot u_1)u_1}{\lVert b-(b\cdot u_1)u_1\rVert},\qquad p_i=x\cdot u_i,\]
+\[R_\theta x=x+\bigl((\cos\theta-1)p_1-\sin\theta\,p_2\bigr)u_1+\bigl((\cos\theta-1)p_2+\sin\theta\,p_1\bigr)u_2 .\]
+This is the identity on $\{u_1,u_2\}^\perp$ and the usual $2\times2$ rotation in the basis $(u_1,u_2)$, so it is orthogonal: lengths, angles and dot products are kept. Degrees match \texttt{angle}, so \texttt{rotate(x, a, b, angle(a, b))} is the rotation that carries $a$'s direction onto $b$'s, the smallest rotation that does so (every other rotation taking $\hat a$ to $\hat b$ moves some other direction too). Leaving out $\theta$ gives this rotation; its cosine and sine come straight from $u_1,u_2$: $\cos\theta=(b\cdot u_1)/\lVert b\rVert$ and $\sin\theta=\lVert b-(b\cdot u_1)u_1\rVert/\lVert b\rVert$. If $a$ and $b$ are parallel there is no plane and the page says so.
+
+Rotation is an alternative to the offset in an analogy: \texttt{king - man + woman} moves king by the difference vector, while \texttt{rotate(king, man, woman)} turns king the way man turns into woman, and keeps king's length. In GloVe both give \emph{queen} first, with cosines 0.672 and 0.689; \texttt{rotate(paris, france, japan)} gives \emph{tokyo} (0.805). They are related: since $\hat b-\hat a=(\cos\theta-1)u_1+\sin\theta\,u_2$, to first order in $\theta$ the rotation is $R_\theta x\approx x+p_1(\hat b-\hat a)-\theta\,p_2u_1$, the offset between the unit directions, scaled by how far $x$ points along $a$, plus a small turn within the plane. In Solve and Plot all three vectors and the angle may involve unknowns; the formula above is compiled symbolically, with $\lVert a\rVert$, $b\cdot u_1$ and the $p_i$ as Gram-matrix expressions. For example, the condition \texttt{rotate(king, man, x) = queen} with a word unknown $x$ asks which turn of man takes king to queen; the best word is \emph{woman}.
+
+\subsection{Ranking}
+Results are the entries with the largest cosine to the computed vector $\vect{v}$, so the length of the final result never matters and \texttt{unit} around a whole formula changes nothing. Inside a sum it matters: \texttt{king + t*unit(woman - man)} moves exactly distance $t$ along that direction. ``Hide words used in the formula'' removes the formula's own entries from the list (otherwise \texttt{king - man + woman} usually returns ``king'' first). In sense mode, senses of the same word in the same group are listed once.
+
+\subsection{The map: a plane that keeps the order}
+The map beside the formula shows the formula's bubbles, the result, and the result's 8 nearest neighbors other than the formula's own entries (always 8, whatever the length of the list, and independent of the hide option, so ticking it never changes the picture). Any flat view is a shadow of 300 dimensions; the question is which shadow. PCA keeps variance, but the user reads the map as ``the closest-looking dot is the top result'', so the plane is chosen to keep that order.
+
+Let $\vect{r}$ be the result (normalized) and $\vect{y}_i=\x_i-\vect{r}$ for every point. Work in an orthonormal basis of $\operatorname{span}\{\vect{y}_i\}$ and look for an orthonormal 2-frame $P$. With $q_i=\|P^\top\vect{y}_i\|^2$ the projected squared distance from the result, and neighbors $n_1,\dots,n_m$ in rank order, minimize
+\[
+L(P)=\frac{1}{W}\sum_{a<b}\frac{1}{a}\,\operatorname{softplus}\!\Big(\frac{q_{n_a}-q_{n_b}}{\tau}\Big)\;-\;\lambda\,\operatorname{Var}(P^\top\x),\qquad W=\sum_{a<b}\frac1a,
+\]
+with $\tau=0.03$, $\lambda=0.08$: every pair of neighbors that appears in the wrong order is penalized, pairs involving top ranks most, and a small variance term keeps the points from collapsing. Gradient steps are followed by re-orthonormalization (Gram--Schmidt on the two columns), 220 iterations from 15 starts: the PCA plane and 14 random frames. The kept frame is chosen lexicographically by (length of the correctly ordered prefix of the neighbor list, weighted fraction of correctly ordered pairs, spread). Both screen axes use the same scale, so distances on the screen are comparable in every direction. The caption reports both numbers; the dashed circle around the result passes through the top neighbor, so anything inside it would look closer than the top result.
+
+\section{Centers of a set}
+For entries $\x_1,\dots,\x_n$ and $p>0$ the $p$-center is
+\[
+\cc_p=\argmin_{\cc\in\R^{300}} \sum_i \|\cc-\x_i\|^p ,\qquad \cc_\infty=\argmin_{\cc}\max_i\|\cc-\x_i\| .
+\]
+$p=2$ is the mean, $p=1$ the geometric median, $p=\infty$ the center of the smallest enclosing ball. For $p\ge1$ the problem is convex. For $p<1$ it is not, and the center tends to snap onto one of the words.
+
+\paragraph{Algorithm.} For finite $p\neq2$, an iteratively reweighted (Weiszfeld-type \cite{weiszfeld}) step $\y=\sum_i w_i\x_i/\sum_i w_i$ with $w_i=\max(\|\cc-\x_i\|,10^{-7})^{p-2}$, taken with backtracking (halve the step until the objective does not increase), from the mean, at most 600 iterations, stopping when the relative decrease is below $10^{-10}$. For $p=\infty$, the Bădoiu--Clarkson iteration \cite{badoiu}: move a fraction $1/(k+1)$ of the way toward the farthest point, 4000 times. The ``How the top 3 shift with $p$'' table repeats the search for $p\in\{0.5,1,1.5,2,3,5,10,\infty\}$.
+
+\begin{proposition}\label{prop:hull}
+For every $p>0$ (and $p=\infty$) some minimizer lies in the convex hull $\conv\{\x_i\}$.
+\end{proposition}
+\begin{proof}
+Let $\pi$ be the Euclidean projection onto the closed convex set $K=\conv\{\x_i\}$. For $\x\in K$ and any $\cc$, the projection is non-expansive toward points of $K$: $\|\pi(\cc)-\x\|\le\|\cc-\x\|$. Every term of the objective is increasing in $\|\cc-\x_i\|$, so $\pi(\cc)$ is never worse than $\cc$.
+\end{proof}
+This is used in Groups (Section~\ref{sec:groups}) to find centers from similarities alone.
+
+\section{Bridge words}
+Given clues $\vect{u}_1,\dots,\vect{u}_n$ (two or more), every candidate word $\w$ is scored by the power mean of its chord distances $d_i=\|\w-\vect{u}_i\|=\sqrt{2-2\cos(\w,\vect{u}_i)}$:
+\[
+S_p(\w)=\Big(\tfrac1n\textstyle\sum_i d_i^p\Big)^{1/p},\qquad S_\infty(\w)=\max_i d_i,
+\]
+reported on a cosine-like scale $1-S^2/2$ (higher is better). This was Bridge's first score; Section~\ref{sec:scores} places it as one edge of two larger families. At $p=2$ this is exactly ``closest to the mean'': $\sum_i d_i^2=2n-2\,\w\cdot\sum_i\vect{u}_i$, so minimizing it over unit $\w$ maximizes $\cos(\w,\bar{\vect{u}})$. Larger $p$ demands that the candidate be close to \emph{every} clue, which is the human rule for these puzzles. This differs from Centers, which finds the best \emph{point} rather than the best \emph{word}, and then lists words near it: a word close to the center can still be far from one clue.
+
+\paragraph{Words mode.} By default the space is centered: cosines are computed between $\x-\muv$ and $\y-\muv$,
+\[
+\cos_c(\x,\y)=\frac{\x\cdot\y-\x\cdot\muv-\y\cdot\muv+\|\muv\|^2}{\|\x-\muv\|\,\|\y-\muv\|},
+\]
+which needs only the precomputed $\x\cdot\muv$ and $\|\x-\muv\|$ per word. Without centering, vague words (``the'', ``near'') sit moderately close to everything and win as $p$ grows. ``Skip generic words'' drops the 669 words with $\cos(\x,\muv)>0.5$, nearly all function words. It replaced an earlier rule, ``skip the 300 most common words'', which removed real answers such as ``court'' and ``bank''. The clues themselves and their plurals are excluded. Examples were kept only if they have a clear single answer (spider + internet $\to$ web; eye + student $\to$ pupil; season + coil $\to$ spring; tennis + judge $\to$ court; violin + arrow $\to$ bow).
+
+\paragraph{Sense mode.} Candidates are lemmas, not senses. For each clue $c$ and each candidate sense $r$, the best match is
+\[
+b_c(r)=\max_{s\in\text{senses}(c)}\big[\cos(r,s)+\lambda\ln P(s\mid c)\big],
+\]
+and each candidate lemma $L$ takes, separately for each clue, its best sense:
+\[
+v_c(L)=\max_{r\in\text{senses}(L)}\big[\,b_c(r)+\lambda\ln P(r\mid L)\,\big].
+\]
+So violin links to \emph{bow} the stick and arrow to \emph{bow} the weapon, as people solve these. Distances are then $\sqrt{2-2v_c}$ and scored as above.
+\begin{itemize}
+\item \textbf{Prefer common senses.} $\lambda=0.15\,t/100$ charges each sense $\lambda\ln(1/P)$ in cosine units; at $0$ the score is pure geometry. Motivation: spider + internet found all its best links through ``spider 2'' (a program that crawls the web), a sense most people do not know. On a test set the prior did not improve accuracy on average, so it is a slider, off by default, not a fixed setting.
+\item Excluded: the clue words, their plurals, compounds containing a clue (optional), and candidate senses that \emph{are} a clue's sense (otherwise synonyms such as ``cyberspace'' for internet win). Lemmas whose winning senses are identical (``banks'' is its own WordNet entry carrying bank's senses) are listed once. The part-of-speech filter defaults to nouns.
+\item \textbf{Finding.} Sense vectors encode ``is a kind of'' similarity more than association, so links like spider $\leftrightarrow$ web, which rest on what spiders make, are found better in Words mode; conversely sense mode finds river + money $\to$ bank and chess + bank $\to$ check.
+\end{itemize}
+
+\subsection{One family of scores}\label{sec:scores}
+Bridge offers two families of scores, each with its own control: \emph{two poles} $(\alpha,\beta)$, chosen on a square, and a \emph{moving anchor}, chosen on an arc with a strength $\kappa$. Between them they contain every score the page offered before (the power mean of distances above, and power means of cosines) and the ways of blending them. This subsection explains where they come from.
+
+\paragraph{What a ranking depends on.} Each score is a \emph{quasi-arithmetic mean} of the cosines $c_i=\cos(\w,\vect{u}_i)$: for an increasing function $u$, the score is the cosine $M$ with
+\[
+u(M)=\frac1n\sum_i u(c_i),
+\]
+so candidates are ranked by $\sum_i u(c_i)$, and $M$ puts the result on a cosine scale. Two increasing functions $u$ and $v$ rank every set of candidates alike exactly when $v=a\,u+b$ with $a>0$ (for two or more clues; Hardy, Littlewood and P\'olya). The quantity
+\[
+A(c)=-\frac{u''(c)}{u'(c)}=-\frac{d}{dc}\ln u'(c)
+\]
+(``risk aversion'' in economics) is unchanged by $u\mapsto a\,u+b$ and determines $u$ up to such a change, so it is exactly the part of $u$ that a ranking sees: a score \emph{is} its $A$. A positive $A$ makes the score favor balanced candidates; the larger $A$, the more the weakest link dominates.
+
+\paragraph{Power means compose.} Writing $M_k$ for the power mean with exponent $k$, $M_k(x^a)=M_{ka}(x)^a$. So the root mean square of squares ranks like the fourth powers, and the harmonic mean of $c^p$ is $M_{-1}(c^p)=M_{-p}(c)^p$, which ranks like the power mean of the cosines with exponent $-p$.
+
+\paragraph{The two original families.} The power mean of cosines $M_q(c)$ has $u=c^q$ ($\ln c$ at $q=0$) and $A=(1-q)/c$. The power mean of distances $M_p(d)$, with $d=\sqrt{2-2c}$, ranks like $M_{p/2}(1-c)$, so $u=-(1-c)^{p/2}$ and $A=(p/2-1)/(1-c)$. The first aversion grows as $c\to0$: it punishes a weak link. The second grows as $c\to1$: it discounts a strong one. They meet at both ends. At $q=1$ and $p=2$ both rank by the average cosine, since $\sum_i d_i^2=2n-2\sum_i c_i$; as $q\to-\infty$ and $p\to\infty$ both rank by the weakest link, since the smallest $c$ is the largest $d$. In between they are two different paths. They rank alike only where their aversions agree, which happens only at these two ends; the $(1-c)$ form rather than $(c-1)$ keeps the base of each power nonnegative, as a power mean needs.
+
+\paragraph{Two poles.} Adding the two aversions,
+\[
+A(c)=\frac{\alpha}{c}+\frac{\beta}{1-c}
+\quad\Longleftrightarrow\quad
+u'(c)=c^{-\alpha}(1-c)^{\beta},
+\]
+an incomplete beta function. Adding aversions multiplies derivatives. The edge $\beta=0$ is the whole cosine family ($\alpha=1-q$: $\alpha=1$ is the geometric mean, $\alpha=2$ the harmonic mean, $\alpha=1.7$ the power $-0.7$), and the edge $\alpha=0$ the whole distance family ($\beta=p/2-1$: $\beta=-\tfrac12$ is $p=1$, $\beta=0$ is $p=2$, $\beta=1$ is $p=4$). As $\alpha$ or $\beta$ grows without bound, the score tends to the weakest link. So $\alpha$ is a weak-link penalty and $\beta$ a strong-link discount. The square really is two-dimensional: scaling $(\alpha,\beta)$ by $\lambda$ raises $u'$ to the power $\lambda$, which is not a rescaling of $u$. For example, $(10,30)$ ranks like the weakest link, unlike $(0.25,0.75)$. Roughly, the ratio $\alpha:\beta$ chooses between the two mechanisms and the size of $(\alpha,\beta)$ sets how hard the score leans toward the weakest link. Averaging the functions themselves, $(1-t)\,u_1+t\,u_2$, would not be well defined: $u_1$ and $10\,u_1$ rank alike, but they give different averages (in a test, a different top ten). Combining aversions has no such problem. The square plots each of $\alpha,\beta\in[-\tfrac12,\infty]$ at $(v+\tfrac12)/(v+\tfrac32)$, so that $\infty$ is an edge.
+
+\paragraph{A moving anchor.} On the unit sphere, $c$ is a word's height along a clue's axis (1 at the clue, 0 at its ``equator'', $-1$ at its opposite), so $|c-t|$ is the height above or below a plane at level $t$ perpendicular to the clue. The cosine family is the power means of $c=|c-0|$ (anchor $t=0$, maximized), and the distance family the power means of $1-c=|c-1|$ (anchor $t=1$, minimized). Sliding the anchor gives a second family: power means of $|c_i-t|$ for $t$ outside $(0,1)$, measured back from $t$. As $t$ runs from 0 down to $-\infty$, then back from $+\infty$ down to 1, with the exponent growing with $|t|$, the score passes through the soft minimum
+\[
+M=-\tfrac1\kappa\ln\Big(\tfrac1n\textstyle\sum_i e^{-\kappa c_i}\Big)
+\]
+at $t=\pm\infty$ (numerically, the scores converge at a rate of order $1/|t|$). At $t=-1$ it means ``far from each clue's opposite'', a score neither original family offers. In this family the risk \emph{tolerance} $1/A$ is linear in $c$; economists call this HARA (hyperbolic absolute risk aversion). It is parametrized by an angle $\psi\in[45^\circ,135^\circ]$ and the strength $\kappa=A(\tfrac12)$:
+\[
+A(c)=\frac{\kappa}{1+(2c-1)\cot\psi},\qquad t=\tfrac12(1-\tan\psi),\qquad k=1-\tfrac{\kappa}{2}\tan\psi,
+\]
+where $k$ is the power-mean exponent on both sides of the pole. $\psi=45^\circ$ is the cosine family ($\kappa/2=\alpha$), $\psi=135^\circ$ the distance family ($\kappa/2=\beta$), and $\psi=90^\circ$ the soft minimum. $\psi$ is the direction angle of the tolerance line around $c=\tfrac12$, and $\psi\mapsto180^\circ-\psi$ is exactly the mirror $c\mapsto1-c$ that exchanges the two families. That is why the pole is reached after $45^\circ$ from each side (the plain $t=\cot x$ would take $90^\circ$ on one side and $45^\circ$ on the other). The arc on the page maps its position linearly onto $\psi$. When the anchor lies inside the range of cosines, as $t=0$ does, cosines on the wrong side of it count as being at it, exactly as the cosine family counts a negative cosine as 0.
+
+\paragraph{The two families differ inside.} Inside the square ($\alpha,\beta>0$), $A$ has two poles, at 0 and at 1. In the anchor family $A$ has one pole, at $t$, or none (the soft minimum). Since a ranking is its $A$, the two families share exactly their edges and corners and nothing else. Two poles can punish weak links and discount strong ones at once, while the moving anchor can reach the soft minimum and the anchors beyond the sphere. In tests the top results of nearby settings rarely differ much, so the main gain of either family is control and understanding rather than surprising answers.
+
+\paragraph{Computation.} On its edges the two-pole score has the closed forms above. Elsewhere $u$ is tabulated at $c_j=\tfrac12(1-\cos(\pi j/N))$, $N=4096$, a grid crowded toward the singular ends; within each cell the singular factor is integrated exactly and the other held at its midpoint value. The table agrees with direct numerical integration to about $10^{-7}$. Candidates are ranked by the average of $u$, and $M$ is found by bisection only for the rows shown. The anchor family has closed forms throughout, computed in logarithms so that large exponents don't overflow. All the earlier settings ($p=1,2,4,\infty$ for distances; powers $0$, $0.7$ and $1$ of the harmonic score) give identical lists and scores in both word spaces, and old links open at the same setting.
+
+The exponent can change which word ranks first, not just the scores. With two clues, cosines $(0.5,0.5)$ beat $(1,0.32)$ under the plain harmonic mean ($0.500$ against $0.485$) but lose after raising to the power $0.7$ ($0.616$ against $0.621$). Under a geometric mean the power would factor out and could not change the order.
+
+\section{Axes}
+\subsection{Directions}
+Each axis has two boxes, one per end, and points from the first end to the second; this replaced typing a single difference with a dash, which made the end labels ambiguous. An end may be a formula, or several items separated by commas, or several bubbles with no operator between them, which are averaged (several words make a steadier end than one). With $L$ and $R$ the end vectors, the axis is $\hx=(R-L)/\|R-L\|$; a second, optional axis $\hy$ is built the same way. The examples put the male end on the right, at the user's request.
+
+\subsection{Coordinates}
+With one axis, a word's coordinate is $p=\w\cdot\hx$. With two, let $c=\hx\cdot\hy$ and $q=\w\cdot\hy$. The word's projection (shadow) onto the plane $\operatorname{span}\{\hx,\hy\}$ is $a\hx+b\hy$, where $(a,b)$ solve the Gram system
+\[
+\begin{pmatrix}1&c\\c&1\end{pmatrix}\begin{pmatrix}a\\b\end{pmatrix}=\begin{pmatrix}p\\q\end{pmatrix},
+\qquad a=\frac{p-cq}{1-c^2},\quad b=\frac{q-cp}{1-c^2}.
+\]
+$(a,b)$ are the coordinates: how much of each direction makes up the shadow. When the directions overlap they share credit, so the coefficients mostly show how the directions \emph{differ}. For example woman$\to$man and she$\to$he meet at $48^\circ$; the coefficients then separate formal noun usage (elected, physician, clergy) from storytelling pronoun usage (Lizzie, Natasha, Cinderella), which is why most citrus fruits land in the ``he, woman'' corner.
+
+\subsection{Drawing, and one reading removed}
+$\hx$ is drawn as $(1,0)$ and $\hy$ at angle $\theta$, either the true angle $\theta_0=\arccos c$ or $90^\circ$ (``Draw the axes at right angles''); a dot is drawn at $a\,(1,0)+b\,(\cos\theta,\sin\theta)$. Changing $\theta$ is a shear of the whole picture, so dots move with the axes, as they must if coordinates are coefficients in the drawn basis. The toggle animates $\theta$ over 550\,ms (skipped when the system asks for reduced motion), with bands, ticks and labels moving along.
+
+\begin{proposition}
+In the true-angle drawing every dot's horizontal position equals its one-axis value $p$.
+\end{proposition}
+\begin{proof}
+The horizontal position is $a+b\cos\theta_0=a+cb=\big[(p-cq)+c(q-cp)\big]/(1-c^2)=p$.
+\end{proof}
+So in the true-angle drawing a perpendicular dropped from a dot to the horizontal axis lands at $p$, and a line through the dot parallel to $\hy$ lands at $a$; the two agree only when $c=0$. An earlier version offered both ``parallel'' readings $(a,b)$ and ``perpendicular'' readings $(p,q)$ as alternative coordinates. The perpendicular pair are coordinates in the dual basis, and drawing them at right angles maps $(u,v)\mapsto(u,\,cu+sv)$ with $s=\sin\theta_0$, which is not the shear of the true picture: it moved, for example, grapefruit across the horizontal axis. Since a picture that changes which side of an axis a word is on cannot be the same space redrawn, the perpendicular reading was removed. The one advantage it had, that its numbers match the one-axis plot, is recovered by the proposition above in the true-angle drawing.
+
+\subsection{The typical range}
+The blue band shows where ordinary entries fall: the mean $\pm$ one standard deviation of each coordinate over the 20{,}000 most common entries. For a coefficient, the set of points with a fixed $a$ is a line parallel to $\hy$, so each band is drawn parallel to the \emph{other} axis. The table gives each word's coordinates and how many standard deviations they are from the band's middle.
+
+\section{Groups: odd one out and Connections}\label{sec:groups}
+\subsection{Problem}
+Given $n$ words and group sizes $s_1+\dots+s_m=n$ chosen on a number line (one square per word; dividers can be added, removed or dragged), find the partitions into unlabeled groups of those sizes with the smallest
+\[
+J=\sum_{g}\sum_{i\in g} d_i^{\,p},\qquad d_i=\|\x_i-\cc_g\|,\ \ \cc_g=\text{the $p$-center of group } g,
+\]
+or, for $p=\infty$, the smallest largest group radius $\max_g R_g$ (ties broken by $\sum_g R_g$). At $p=2$ this is the smallest within-group sum of squared distances; at $p=\infty$ each group gets its smallest enclosing ball and the largest ball is made as small as possible. Odd one out is the split $(n-1)+1$ (a singleton costs nothing, so it is the tightest $n-1$); Connections is $4+4+4+4$. Results are reported as the power mean $(J/n')^{1/p}$ over the $n'$ words in groups of two or more, on the scale $1-d^2/2$.
+
+The number of partitions is
+\[
+\frac{n!}{\prod_g s_g!\ \prod_k m_k!},
+\]
+where $m_k$ counts the groups of size $k$; for Connections, $16!/(4!^4\,4!)=2{,}627{,}625$.
+
+\subsection{Centers from similarities alone}
+By Proposition~\ref{prop:hull}, $\cc_g=\sum_{j\in g}\alpha_j\x_j$ with $\alpha$ in the simplex. With $G$ the Gram matrix of the group's vectors,
+\[
+\|\x_i-\cc_g\|^2 = G_{ii}-2(G\alpha)_i+\alpha^\top G\alpha ,
+\]
+so a center costs $O(k^2)$ per iteration for a group of $k$ words, independent of the dimension. The Gram matrix of all candidate vectors is computed once.
+\begin{itemize}
+\item $p=2$: $\alpha$ uniform, and the cost is $k-\frac1k\sum_{ij}G_{ij}$ for unit vectors.
+\item Finite $p\neq2$: the same reweighted step as in Centers, in $\alpha$-coordinates: $\alpha\leftarrow\alpha+t(\tilde w-\alpha)$ with $\tilde w_i\propto (d_i^2)^{(p-2)/2}$ and backtracking on $t$.
+\item $p=\infty$: the minimum enclosing ball's dual, $\max_{\alpha\in\Delta}\sum_i\alpha_i G_{ii}-\alpha^\top G\alpha$, solved by Frank--Wolfe \cite{frankwolfe} with away steps \cite{lacoste} and exact line search (at most 400 iterations, stopping when the duality gap is below $10^{-10}$). The reported radius is the primal value $\max_i d_i$ at the final $\alpha$, so it is an upper bound that is never optimistic.
+\end{itemize}
+Both were checked against the ambient 300-dimensional solvers used by Centers: equal to 12 digits for $p\approx8$, and for $p=\infty$ the Frank--Wolfe radii were slightly \emph{smaller} (better) than Bădoiu--Clarkson's after 4000 steps.
+
+\subsection{Senses}
+In sense mode each word $i$ has options $o\in O_i$ (its sense groups at the current Sense detail), and may choose a different option in every candidate group. With the prior on, option $o$ adds a penalty $\pi_o=2\lambda\ln(1/P(o))$ to its squared distance, so $d_i^2=\|\x_o-\cc_g\|^2+\pi_o$; since $2-2(\cos-\lambda\ln\frac1P)=(2-2\cos)+\pi$, this is the same charge as Bridge's. The choice per group is:
+\begin{enumerate}
+\item At $p=2$, maximize $\frac1k\sum_{ij}G_{o_io_j}-\sum_i\pi_{o_i}$: exhaustively when $\prod_i|O_i|\le1024$, otherwise by coordinate ascent from every option of every word as a start (each word in turn takes its best response $\argmax_o \frac2k\sum_{j\ne i}G_{o\,o_j}-\pi_o$, until no change).
+\item For $p\ne2$, alternate: compute the $p$-center of the current choice, let each word take the option nearest that fixed center, and keep the new choice only if the objective falls. Each step cannot increase the objective.
+\end{enumerate}
+A singleton takes its most common sense.
+
+\subsection{Exact search}
+\paragraph{Scoring.} Every possible group of every needed size is scored once ($\binom{16}{4}=1820$ groups for Connections). For each word $i$, a lower bound on its share of any group is
+\[
+\ell_i=\min_{g\ni i}\frac{\operatorname{cost}(g)}{|g|}\quad(\text{finite }p),\qquad \ell_i=\min_{g\ni i}R_g\quad(p=\infty).
+\]
+\begin{proposition}
+For any set $U$ of unplaced words, every completion of a partial split costs at least $\sum_{i\in U}\ell_i$ (finite $p$), or at least $\max_{i\in U}\ell_i$ ($p=\infty$).
+\end{proposition}
+\begin{proof}
+A completion is a set of disjoint groups covering $U$. For each such group, $\operatorname{cost}(g)=\sum_{i\in g}\operatorname{cost}(g)/|g|\ge\sum_{i\in g}\ell_i$; summing over the groups gives the first bound. For $p=\infty$ each $i\in U$ lies in some group $g$ with $R_g\ge\ell_i$.
+\end{proof}
+
+\paragraph{Search.} Depth-first: the lowest-numbered unplaced word must be in the next group, so only groups whose smallest member is that word are tried. This enumerates each unordered partition exactly once. They are tried in increasing cost, skipped if the bound says the branch cannot beat the $K$-th best split found so far ($K$ = Results per list), and the loop stops entirely once a group's own cost (plus the cost so far) already cannot win, since every later group costs more. The search is exact. For Connections it typically visits 1{,}000 to 3{,}000 nodes (about 20\,ms) out of 2.6 million splits; uneven sizes of 16 words visit around $10^5$.
+
+\paragraph{Verification.} The top five splits were compared with full enumeration of all partitions for $4\times4$ (2{,}627{,}625 splits) at $p=2$, $p\approx8$ and $p=\infty$; for $5+4+3$ (27{,}720), pairs of ten (945), and $15+1$, at several $p$. All matched in value and in the groups chosen.
+
+\paragraph{Limits.} Up to 20 words (16 in sense mode, where groups also choose senses), at most 200{,}000 possible groups to score, and a budget of six million search steps; if the budget is hit, the page says the results are the best found rather than guaranteed best.
+
+\subsection{Display}
+Groups are matched to the number line's segments by size and colored to match. For the best split, each group shows the entries nearest its center: in Words mode in the centered space, skipping generic words and the group's own words and plurals; in sense mode restricted to the part of speech most of the group's chosen senses share. In runner-up splits, groups identical to the best split's are dimmed, and words outlined are those not from the group most of their new group-mates came from. The figure shows the cosine between every pair of words (in the senses of the best split) ordered by that split: tight groups are dark blocks on the diagonal, and dark cells outside the blocks are links the split had to break, the red herrings.
+
+\paragraph{Observations.} In Words mode, metals/golf clubs/cheeses/chess pieces is solved despite iron and bishop being red herrings, but cranes go with the machines and jack with the birds; sense mode solves it (crane, the bird). For whale, dolphin, shark, seal, Words mode calls \emph{seal} the odd one out, because the word has other meanings, while sense mode picks \emph{shark}. Given bass, drum and three fish, sense mode files \emph{drum} with the fish: WordNet lists drum (drumfish) as a fish.
+
+\section{Paths}
+\subsection{Problem}
+Find a chain $a=v_0,v_1,\dots,v_m=b$ from one word to another in which every step joins neighbors, minimizing
+\[
+\sum_{t=1}^{m} d_t^{\,p},\qquad d_t=\|v_{t-1}-v_t\|,
+\]
+or, for $p=\infty$, the largest step $\max_t d_t$, with ties broken by $\sum_t d_t^2$. Without a neighbor rule the problem is trivial for $p\le1$: by the triangle inequality (and, for $p<1$, the subadditivity of $d^p$), the direct jump is never worse. For $p>1$, on the other hand, splitting a step always helps, so on the complete graph the answer would be a dense crawl along the straight segment, through whichever words happen to lie near it. The neighbor rule turns $p$ into a real choice: $p<1$ favors a few long jumps, $p=1$ is the shortest route, larger $p$ prefers many short steps, and $p=\infty$ makes the longest single step as short as possible (a minimax, or bottleneck, path).
+
+\subsection{The neighbor graph}
+\texttt{build\_paths.py} precomputes, from the page's own 8-bit vectors, the 20 nearest neighbors of each of the 50{,}000 most common words, in the centered space of Bridge, with the generic words (cosine with $\muv$ above 0.5) removed from the graph; and the 20 nearest neighbors of each of the 117{,}659 synsets. They are stored nearest first as 2-byte (words) or 3-byte (synsets) integers, 2.7\,MB and 9.4\,MB of text; the sense file loads only when Paths is first used in sense mode. With ``Neighbors per word'' set to $k\in\{5,10,20\}$, $i$ and $j$ are joined when either is among the other's $k$ nearest (the union, so the graph is undirected and better connected than the mutual version). Edge lengths are recomputed in the browser from the vectors, once per mode. A word outside the graph (rarer than the 50{,}000, or generic) can still be an end: it is joined to its $k$ nearest graph words, found by a scan.
+
+\subsection{Search}
+Dijkstra's algorithm with a binary heap, stopping at the first target popped. Sums of $d^p$ and the maximum are both monotone path costs (extending a path never lowers them), so Dijkstra is exact for each. The $p=\infty$ tie-break is done in two passes: first find the bottleneck value $B^*$, then run Dijkstra on $\sum d^2$ using only edges with $d\le B^*$. (A single pass on the pair $(\max,\sum)$ ordered lexicographically is \emph{not} safe: a path with a smaller maximum but larger sum can be overtaken once both are extended by a long edge.) In sense mode the search starts from every sense of the first word at cost 0 and ends at any sense of the second, so the route picks its own senses. The table repeats the search for $p\in\{0.5,1,2,4,8,16,\infty\}$; a route is typically found in 30--500\,ms.
+
+\subsection{The detour plot}
+For each word $w$ on a route, with $a,b$ the route's ends, the plot shows two exact numbers rather than a projection:
+\[
+x=\frac{(w-a)\cdot(b-a)}{\|b-a\|^2},\qquad y=\frac{\|(w-a)-x\,(b-a)\|}{\|b-a\|},
+\]
+how far along the straight segment the word has come and how far it is from that segment, both in units of the segment's length, drawn at equal scale. The dashed line is the straight road; the current route is drawn in blue and the other routes of the table in gray.
+
+\subsection{Observations}
+In Words mode, caterpillar $\to$ butterfly at $p\le4$ runs caterpillar $\to$ lucent $\to$ mci $\to$ sprint $\to$ freestyle $\to$ butterfly: Caterpillar the company, then telecom companies, then a race, then a swimming stroke. One vector per word lets a route change meaning midway. At $p=\infty$ it goes through alcoa, metals, chemicals, pesticides and insects instead. Sense mode starts from the larva and takes a single step. hot $\to$ cold is a single step up to $p=4$, goes through cool at $p=8$, and through cool and warm at $p=16$ and $\infty$. In sense mode at large $p$, routes become long walks through WordNet's fine taxonomy (dozens of species and dishes), because that region is densely populated with close neighbors.
+
+\section{Solve}
+\subsection{Systems}
+The user declares unknowns, each a \emph{word} (ranging over the vocabulary, or over synsets in sense mode) or a \emph{number}, and writes a system: conditions $\ell = r$, $\ell \le r$, $\ell \ge r$, and at most one objective to maximize or minimize. Unknowns are typed as dashed bubbles; because a declared name takes priority over a vocabulary word of the same spelling, ``x'' means the unknown, not the word.
+
+\paragraph{When are two vectors equal?} For a vector condition $L=R$ the default error is the chord between the two \emph{directions},
+\[
+e^2 = \Big\|\frac{L}{\|L\|}-\frac{R}{\|R\|}\Big\|^2 = 2-2\cos(L,R),
+\]
+the same measure the rest of the page uses. A toggle switches to the plain distance $e^2=\|L-R\|^2$. For unit vectors the two agree, and with a single word unknown on one side and fixed vectors on the other they rank words identically (so \texttt{king - man + x = queen} reproduces the Formula tab's ranking). They differ when lengths are free. For $x+y=\textit{horse}$ the distance prefers two words about $120^\circ$ apart whose sum has length exactly 1, an artifact of length; the cosine prefers two words that each point toward horse. For $a\cdot\textit{donkey}+b\cdot\textit{horse}=\textit{mule}$ the cosine fixes only the ratio $a:b$ (the shadow of mule on the plane); the reported values are the ones that also make the lengths match, chosen by adding $10^{-4}\|L-R\|^2$ as a tie-break and polishing the numbers with BFGS, since plain gradient steps stall along a flat direction where only the tie-break pulls. For this example both settings then give $a=0.307$, $b=0.269$: the least-squares fit, whose sum is only 0.58 because mule lies far from the donkey--horse plane. Adding $a+b=1$ changes nothing in the cosine setting except the scale ($0.533$, $0.466$, the same ratio), because no direction is lost by rescaling; in the distance setting the two conditions genuinely compete and the compromise is $a=0.43$, $b=0.39$, with neither condition met exactly.
+
+\paragraph{What is minimized.} Each condition has an error $e_i$ (for an inequality, its violation, e.g.\ $\max(0,\ell-r)$) and is either \emph{soft}, with a weight $w_i$, or \emph{hard}. By default equations are soft with weight 1 and inequalities are hard; ticking ``Weights and hard conditions'' lets the user set both per row. Without an objective the page minimizes $\sum_{\text{soft}}w_ie_i^2$, a weighted goal program, subject to the hard conditions; with an objective $f$ it minimizes $\mp f+\rho\sum_{\text{soft}}w_ie_i^2$ subject to them, where the ``Conditions vs.\ objective'' slider sets $\rho\in[0.1,1000]$ (default 10). The reported error is $\big(\sum_i e_i^2\big)^{1/2}$ over all conditions, unweighted, so it stays comparable.
+
+Each error is in the natural measure of its condition: for numbers, the difference between the sides (for similarities, a difference of cosines); for vectors, a chord on the unit sphere, $e=2\sin(\theta/2)$ for an angle $\theta$ between the sides (or a plain distance). Because every word has length 1, these are on comparable, unitless scales, but adding them is still a modeling choice, which is what the weights are for.
+
+\paragraph{Hard conditions.} Three mechanisms make ``hard'' mean \emph{exactly}, as far as the answers allow:
+\begin{enumerate}
+\item \textbf{Fitting} uses a steep penalty, $10^6\max(1,\rho)\,e^2$ (the exterior penalty method), which keeps the fit smooth.
+\item \textbf{Projection.} A penalty fit ends a hair past (or, when a weak pull stalls it, a hair inside) its wall, so afterwards the numbers, and for the free solution the word vectors, are moved exactly onto the binding hard conditions by Newton steps $z\leftarrow z-J^\top(JJ^\top)^{-1}c$, with $c$ the binding conditions' values and $J$ their Jacobian, renormalizing word vectors after each step. Two guesses at which inequalities bind are tried (those broken or within $10^{-6}$ of their limit, and those actually broken); the projection is kept if the fit broke a hard condition, or otherwise only if the other conditions strictly prefer it (a point a hair inside a wall satisfies it just as well as one on it), and is skipped if it fails. Plain bounds like $a\ge0.4$ are linear, so one step lands exactly on them. Vector equations stay with the penalty alone.
+\item \textbf{Ranking.} An answer breaking a hard condition by more than $10^{-6}$ ranks after every answer that breaks none. For word unknowns this is the same as searching only the allowed words, except that if none qualifies, the closest are shown with a warning. A hard \emph{equation} on a word unknown, such as $\operatorname{sim}(x,\textit{man})=\operatorname{sim}(x,\textit{woman})$, holds for almost no word to within $10^{-6}$, so it is rarely useful; a heavily weighted soft equation expresses ``as nearly as possible'' instead.
+\end{enumerate}
+For example, the cosine recipe with $a\ge0.4$ gives exactly $a=0.4$, because the length tie-break pulls toward the least-squares $a=0.307$, so the wall binds; with $a+b=1$, $a\ge0.7$, $b\ge0.4$ (impossible together, the sum soft) it keeps both inequalities and lets the sum slip to 1.22; making $a+b=1$ hard in the distance setting gives $a=0.519$, $b=0.481$ exactly.
+
+\subsection{Compiling expressions}
+Every value in a system is a linear combination of \emph{basis vectors}: fixed vectors (words, $\muv$, centers of known words) and unknown words. Sums, scaling, \texttt{mean} and \texttt{unit} stay linear combinations (with coefficients that are themselves expressions); \texttt{dot}, \texttt{norm} and \texttt{sim} turn pairs of them into numbers through the Gram matrix of the basis. Entries between fixed vectors are constants; entries involving an unknown word are \emph{slots}. The whole system compiles, with constant folding and shared subexpressions, to one JavaScript function of the slots and the number unknowns. \texttt{center} and \texttt{median} are allowed only of known vectors, because their result is not a fixed combination of their inputs.
+
+\subsection{Searching the vocabulary}
+\begin{itemize}
+\item \textbf{One word unknown.} The dot products of every candidate with every fixed vector are computed once (one pass over the vocabulary per fixed vector), after which each candidate costs one call of the compiled function. With number unknowns, each candidate first gets a quick fit (6 BFGS iterations from the free solution's numbers), and the best $4\max(K,10)$ get a full fit. The scan over words is exhaustive.
+\item \textbf{Two or three word unknowns.} Checking all pairs ($10^{10}$) is impossible. The search starts from the words nearest the free solution (next subsection), then alternates: each unknown is re-chosen by a full scan with the others fixed, until nothing changes. The results are the best found, not guaranteed best. Different unknowns take different words, and answers that only swap the unknowns of a symmetric system are listed once.
+\end{itemize}
+
+\subsection{The free solution}
+Separately, the system is solved with each word unknown free on the unit sphere $S^{299}$. Gradients come through the slots: if $s_{pk}=x_p\cdot b_k$ and $s_{pq}=x_p\cdot x_q$, then $\nabla_{x_p}F=\sum_k \partial_{s_{pk}}F\,b_k+\sum_q\partial_{s_{pq}}F\,x_q$, with the partial derivatives taken by central differences in the few slots, and projected onto the tangent space of the sphere. The descent uses Barzilai--Borwein steps with Armijo backtracking, renormalizing after each step, from four starts (random combinations of the fixed vectors plus noise). The page reports the words nearest the free solution and its numbers.
+
+\subsection{How many dimensions do the solutions have?}
+At the free solution $z^*$ the page measures the dimension of the set of best points as the nullity of the Hessian of $F$ on the tangent space, assuming the set is locally a manifold on which $F$ is constant and nondegenerate across it (Morse--Bott). The tangent space has $299u+n$ dimensions for $u$ word and $n$ number unknowns, up to 900, but it splits.
+
+\begin{proposition}
+Let $V=\operatorname{span}(\{b_k\}\cup\{x_p\})$, of dimension $q$. On the directions that move each $x_p$ within $V^\perp$, the Hessian of $F$ at a critical point is $A\otimes I_{300-q}$, where $A$ is the $u\times u$ matrix
+\[
+A_{pp}=-\sum_k \partial_{s_{pk}}F\;s_{pk}-\sum_{q\ne p}\partial_{s_{pq}}F\;s_{pq},\qquad A_{pq}=\partial_{s_{pq}}F .
+\]
+These directions do not couple to the directions inside $V$.
+\end{proposition}
+\begin{proof}
+Move $x_p$ to $(x_p+t_p w_p)/\sqrt{1+t_p^2}$ with unit $w_p\in V^\perp$. Every slot is a dot product with vectors of $V$, so its first derivative vanishes; to second order $s_{pk}\mapsto s_{pk}(1-t_p^2/2)$ and $s_{pq}\mapsto s_{pq}(1-t_p^2/2-t_q^2/2)+t_pt_q\,w_p\cdot w_q$. By the chain rule the second derivative of $F$ is $\sum_p t_p^2A_{pp}+2\sum_{p<q}t_pt_qA_{pq}\,(w_p\cdot w_q)$, which is $A\otimes I$ in an orthonormal basis of $V^\perp$. Mixed derivatives with directions inside $V$ vanish because the first derivatives along $V^\perp$ are zero throughout the family of configurations inside $V$.
+\end{proof}
+With hard equations, the measurement is made at the projected point on the Lagrangian $L=F_{\text{soft}}+\sum_j\lambda_jc_j+\mu\sum_jc_j^2$, with multipliers $\lambda$ fitted by least squares from $\nabla F_{\text{soft}}+\sum_j\lambda_j\nabla c_j=0$ and a moderate $\mu=\max(1,\rho)$ so that leaving a constraint registers as curved (at full penalty strength the constraints' curvature would dwarf the rest). So the dimension is $\operatorname{nullity}(H_V)+(300-q)\operatorname{nullity}(A)$, computed with the inequality penalties left out: their steep walls would dwarf every other curvature, and a family that runs away from a wall still has its full dimension (with $a\ge0.4$ added to the cosine recipe, the best points are a half-line along the ray, dimension 1). Here $H_V$, of size $u(q-1)+n$, is computed by second differences ($h=10^{-4}$), and eigenvalues smaller than $10^{-5}$ times the largest (or than $10^{-5}$, if that is larger) count as zero. If the descent had not settled (gradient above $10^{-3}$) or $H_V$ has a clearly negative eigenvalue, the page says the measurement is approximate.
+
+\paragraph{Examples.} $\operatorname{sim}(\muv,x)=0$ gives a 298-dimensional family: every unit vector at right angles to $\muv$. $x+y=\textit{mule}$ gives 299: choose $x$ freely, then $y=2(x\cdot\hat m)\hat m-x$ is forced. $a\cdot\textit{donkey}+b\cdot\textit{horse}=\textit{mule}$ gives 1 (the scale), and adding $a+b=1$ brings it to 0. Maximizing $\operatorname{sim}(x,\textit{king})$ subject to $\operatorname{sim}(x,\textit{man})=\operatorname{sim}(x,\textit{woman})$ gives 0. Whenever the dimension is positive, the page warns that the solutions are not pinned down and suggests adding a condition or an objective.
+
+\section{Plot}
+Plot places words by any two number-valued formulas of a word $w$, such as $\operatorname{sim}(w,\textit{man}-\textit{woman})$ or $\operatorname{norm}(w+\textit{tree})$, compiled as in Solve with $w$ as the only unknown. Because the two numbers need not come from directions, they are plotted at right angles, each on its own scale, which makes this the honest home for the ``perpendicular reading'' removed from Axes. A gray cloud shows 2{,}000 common entries and the bands their mean $\pm1$ standard deviation over 20{,}000. One example plots $\operatorname{norm}(w+\textit{tree})$ against $\operatorname{norm}(w-\textit{tree})$: every word lands on the circle $u^2+v^2=4$, the parallelogram law.
+
+\paragraph{Pareto front.} With a direction chosen for each axis (larger or smaller is better), a word is \emph{beaten} if another is at least as good on both formulas and strictly better on one; the Pareto front is the set of words nothing beats. The page evaluates both formulas for the whole vocabulary (the 100{,}000 common words, or every synset; the formulas' own words left out), or only the typed words, sorts by the first value and keeps each word whose second value beats every earlier one, an $O(N\log N)$ sweep. The front is drawn with the staircase that bounds the region its words beat. Every maximizer of a weighted sum $f_1+wf_2$ ($w>0$) lies on the front, but only the front's convex corners are reachable that way; maximizing $f_1$ subject to $f_2\ge c$ reaches every point as $c$ varies (the $\varepsilon$-constraint method), the same idea as the efficient frontier of portfolio theory. Two similar formulas give a short front: $\operatorname{sim}(w,\textit{hot})$ and $\operatorname{sim}(w,\textit{cold})$, both larger, give only \emph{cool} and \emph{warm}, while ``hot but not cold'' gives 28 words, from \emph{cool} and \emph{hottest} through the popularity sense of hot (\emph{chili}, \emph{billboard}, \emph{number-one}) to words unrelated to either.
+
+\section{Eigen}\label{sec:eigen}
+Given words with unit vectors $x_1,\dots,x_n$, the Eigen tab offers two symmetric matrices.
+
+\paragraph{Principal components.} Center the set, $y_i=x_i-\bar x$, and stack the $y_i$ as the rows of $Y$ ($n\times300$). The principal components are the eigenvectors of the covariance $Y^\top Y$, a $300\times300$ matrix; the page instead diagonalizes the $n\times n$ Gram matrix $YY^\top$, whose entries are $y_i\cdot y_j$. The two have the same nonzero eigenvalues: if $YY^\top v=\lambda v$ with $\lambda\neq0$, then $Y^\top Y(Y^\top v)=\lambda\,Y^\top v$ and $Y^\top v\neq 0$, so $d=Y^\top v/\lVert Y^\top v\rVert$ is a unit principal direction, and conversely. Since $\sum_i y_i=0$, the vector $(1,\dots,1)$ is in the kernel of $YY^\top$, so there are at most $n-1$ nonzero eigenvalues. A word's coordinate along component $k$ is $x_i\cdot d_k$ (equivalently $y_i\cdot d_k$ plus a constant), and component $k$'s \emph{share} is $\lambda_k/\sum_j\lambda_j$, the fraction of the total squared spread $\sum_i\lVert y_i\rVert^2$ it carries. Each card shows the words placed along the component, the three at each end, and the vocabulary words whose cosine with $d_k$ and with $-d_k$ is largest.
+
+\paragraph{Similarity.} Without centering, the Gram matrix of the unit vectors is the matrix of cosines $C_{ij}=\operatorname{sim}(x_i,x_j)$. Its trace is $n$, so the shares are $\lambda_k/n$. If the words form $m$ clusters with high cosines inside and low cosines across, $C$ is close to block diagonal with $m$ blocks, each with roughly one large eigenvalue whose eigenvector is concentrated on that block; the number of large eigenvalues before the drop is a rough count of clusters (the idea behind spectral clustering), and the page reports the number within half of the largest. Each card shows the eigenvector's weights $v_i$ as bars sorted by signed value, positive to the right of zero and negative to the left, so that an eigenvector contrasting two groups shows them on opposite sides. (An earlier version sorted by $\lvert v_i\rvert$; that order survives the sign flip $v\mapsto -v$, but it mixes the two ends of a contrast together.)
+
+\paragraph{The two modes compared.} In both modes the weights and the coordinates are the same numbers up to scale: if $Gv=\lambda v$ for the Gram matrix $G=XX^\top$ and $d=X^\top v/\lVert X^\top v\rVert$, then $\lVert X^\top v\rVert^2=v^\top Gv=\lambda$, so $x_i\cdot d=(Gv)_i/\sqrt\lambda=\sqrt\lambda\,v_i$. The modes differ only by centering: with $X=Y+\mathbb 1\bar x^\top$,
+\[XX^\top=YY^\top+(Y\bar x)\mathbb 1^\top+\mathbb 1(Y\bar x)^\top+\lVert\bar x\rVert^2\,\mathbb 1\mathbb 1^\top,\]
+a perturbation of rank at most two, so by interlacing each eigenvalue moves by at most two places. In practice the first similarity eigenvector is the set's common theme (for animals, all sixteen weights are positive and its nearest words are \emph{animal}, \emph{animals}), and the next ones closely resemble the principal components: the animals' similarity eigenvectors 2, 3, 4 match PC1, PC2, PC3 in both word order and nearest vocabulary words.
+
+\paragraph{Signs and the solver.} If $v$ is an eigenvector so is $-v$, so the page fixes the sign so that the first listed word with a nonzero coordinate comes out positive. Eigenvalues and eigenvectors come from cyclic Jacobi rotations on the $n\times n$ matrix ($n\le 80$), accumulating the rotations to get the eigenvectors. The function \texttt{pc(n, a, b, \dots)} returns the unit direction $d_n$ of the centered set with this sign convention, for any $n$ from 1 to the number of nonzero eigenvalues. In Solve and Plot its arguments must be known, like \texttt{center}, and it compiles to a fixed vector. The button \emph{Plot every word by PC1 and PC2} fills Plot with $x=\texttt{dot}(w,\texttt{pc}(1,\dots))$ and $y=\texttt{dot}(w,\texttt{pc}(2,\dots))$, which places the whole vocabulary on the set's first two principal axes.
+
+\paragraph{Which components are shown.} The spectrum shows every nonzero eigenvalue; by default the first four get a card, and a \emph{Show} menu (first 4, first 8, all) or a click on any bar shows the rest. Ordering by eigenvalue is the natural default, since the first $k$ principal directions span the $k$-dimensional subspace that keeps the most squared spread (Eckart--Young), but the later ones are often the more surprising, as below.
+
+\paragraph{Observations.} Each card's nearest vocabulary words are the easiest way to name a component, and they often name it better than the set's own words do. GloVe 6B was trained on Wikipedia and newswire, so the axes describe how words are used in those texts, not biology or geography.
+
+Sixteen animals give a flat spectrum (14\%, 12\%, 11\%, 8\%, \dots), so no single axis dominates. PC1 runs from large wild animals (\emph{tiger, bear, whale}) to small kept ones (\emph{hamster, mouse, sparrow}): size mixed with pet versus wildlife, and with connotation (the small end's nearest words include \emph{dinky}, \emph{prissy}). PC2 is land and farm versus sea and air (\emph{horses, cattle, sheep} versus \emph{pelagic, swordfish}). PC3 puts \emph{cow}, \emph{whale}, \emph{shark} against \emph{eagle}, \emph{sparrow}, \emph{wolf}, with nearest words \emph{bovine, BSE} and \emph{falcon, talon}; it looks less like a biological idea than like news topics. From PC4 on, the components follow the words' other meanings. PC4's tiger end has \emph{invitational, Ascot, royal} (Tiger Woods tournaments, horse racing) and its wolf end \emph{Blitzer} (Wolf Blitzer); PC7's high end is \emph{eagle}, with nearest words \emph{birdies, birdie, par, putt} (an eagle in golf); PC8 isolates \emph{mouse}, with \emph{keyboard, trackball, clicking}; PC9's bear end has \emph{mortgage, insured} (a bear market). The negative end of PC1 also picks up \emph{LTTE, Tamil}, from the Tamil Tigers.
+
+Five fruits and five cities in similarity mode give two eigenvalues of about 28\% and 27\% and then a drop; the first eigenvector weights the cities, the second the fruits. Eigenvector~3 crosses the two clusters: \emph{tokyo, cherry, apple} against \emph{rome, grape, paris}, with nearest words \emph{japan, yen} and \emph{Tuscany, Provence, winemaking}, a cultural axis (cherry blossoms, wine). Eigenvector~4 is temperate versus tropical fruit (\emph{grape, cherry, apple} against \emph{banana, mango}; \emph{wines} against \emph{Caribbean, Bahamas}). In covariance mode PC4 of the same set is Apple the company (\emph{Microsoft, Intel, Macintosh}).
+
+Twelve emotions have PC1 from \emph{bored, jealous, angry} to \emph{proud, grateful, happy}, so valence comes first without being asked for; twelve jobs have PC1 from \emph{ceo, secretary, lawyer} to \emph{nurse, janitor, teacher}, whose nearest vocabulary words (\emph{schoolteacher}, \emph{midwife}) suggest a mix of status and gender.
+
+\paragraph{A conjecture.} The pattern above suggests a general picture: the leading components of a set follow the categories its author had in mind, and once those are used up, the remaining spread is what is particular to single words, each piece tending to occupy a component of its own because only one word carries it. Secondary senses are the most striking case (golf, the computer mouse, Apple the company), but not the only one. A test: replacing \emph{apple} with \emph{pear} in the fruits and cities removes the company component (no later component has computing words) and PC1 grows from 37.9\% to 40.1\%. The components that remain in the tail are mostly single cities' own associations (Berlin with \emph{Hertha, Akademie}; London with \emph{Cornwall, plc}; Paris with \emph{Saint-Germain}), so the tail is better described as individual identity, of which a second sense is one kind. In sense mode, where each vector is one sense, the second-sense part of the tail should disappear while the individual part stays; the animal example there is a direct comparison.
+
+\section{Interface decisions}
+\begin{itemize}
+\item One tool at a time, in tabs with their own addresses (\texttt{\#solve}, \texttt{\#paths}, \dots); every formula box links to the formula reference, which opens in a dialog. On narrow screens, result lists come before diagrams.
+\item Every tool's inputs are kept in the page's address (\texttt{\#paths?a=kitten\&b=tiger\&ppinf=1}), updated as you work without adding history entries, with a ``Copy link'' button; opening such a link restores the mode, the inputs and the settings and recomputes. Plain words and unknowns are written without braces so links stay readable.
+\item Long computations (the free solve, vocabulary scans, labels for Groups, the routes of the Paths table) are cut into slices that yield to the browser every few tens of milliseconds, and a newer input cancels an older run. A background thread (Web Worker) would need its own copy of the vectors (about 95\,MB more memory) and a split of the code into a shared core, for the same visible effect.
+\item When a formula's result is a number, the map is hidden.
+\item A tool with nothing to show yet hides its result and figure areas rather than drawing empty boxes, and asks for input with a plain hint rather than an error; the areas appear as soon as there is something in them, and charts measure their size when they appear.
+\item The page comes in two versions: \texttt{index.html} starts empty, with no example buttons and short descriptions (what each tool computes and the definitions needed to read its output), and \texttt{index.html?demo} starts with examples and keeps the longer explanations. Both are the same file, which checks its address for \texttt{demo} before anything is drawn, so the two cannot drift apart; links copied from the demo stay in the demo.
+\item In Plot, the gray cloud of common words is off by default (the typical-range bands give the same sense more quietly), labels carry a halo so they stay readable over it, and the Pareto controls, legend entry and caption sentence appear only while the Pareto front is ticked.
+\item One global ``Results per list'' control, default 5, with options 1, 5, 10, 15, 30, 50; with 1 the rank number is hidden.
+\item Sense data loads in the background; Words mode stays usable, the mode button shows progress, and the page switches automatically only if the user has not interacted since asking.
+\item Clicking an example computes immediately.
+\item Styling follows coleeaston.net: light gray page, white cards with a soft shadow, dark header, Roboto, and one blue accent near \#3af, with washed-out blue bubbles.
+\item Directions learned from text carry its associations, including stereotypes and names; the Axes card says so (clementine leans feminine largely because Clementine is a name).
+\end{itemize}
+
+\section{Known limitations}
+\begin{itemize}
+\item Wordplay (``words before \emph{ball}'', anagrams, hidden words) is invisible to both vector sets: they encode meaning, not spelling.
+\item LMMS vectors favor taxonomic similarity over association; GloVe mixes all senses of a word into one vector. Neither is right for every puzzle.
+\item Sense priors rest on sparse SemCor counts.
+\item All results are nearest neighbors under cosine in a fixed embedding; they describe the training text, not the world.
+\end{itemize}
+
+\begin{thebibliography}{99}
+\bibitem{numberbatch} R.~Speer, J.~Chin, C.~Havasi. ConceptNet 5.5: An open multilingual graph of general knowledge. \emph{AAAI}, 2017.
+\bibitem{glove} J.~Pennington, R.~Socher, C.~D.~Manning. GloVe: Global vectors for word representation. \emph{EMNLP}, 2014.
+\bibitem{lmms} D.~Loureiro, A.~M.~Jorge, J.~Camacho-Collados. LMMS reloaded: Transformer-based sense embeddings for disambiguation and beyond. \emph{Artificial Intelligence} 305, 2022.
+\bibitem{wordnet} G.~A.~Miller. WordNet: A lexical database for English. \emph{Communications of the ACM} 38(11), 1995.
+\bibitem{semcor} G.~A.~Miller, C.~Leacock, R.~Tengi, R.~T.~Bunker. A semantic concordance. \emph{Proceedings of the ARPA Human Language Technology Workshop}, 1993.
+\bibitem{ethayarajh} K.~Ethayarajh. How contextual are contextualized word representations? \emph{EMNLP}, 2019.
+\bibitem{allbutthetop} J.~Mu, P.~Viswanath. All-but-the-top: Simple and effective postprocessing for word representations. \emph{ICLR}, 2018.
+\bibitem{weiszfeld} E.~Weiszfeld. Sur le point pour lequel la somme des distances de $n$ points donnés est minimum. \emph{Tôhoku Mathematical Journal} 43, 1937.
+\bibitem{badoiu} M.~Bădoiu, K.~L.~Clarkson. Smaller core-sets for balls. \emph{SODA}, 2003.
+\bibitem{frankwolfe} M.~Frank, P.~Wolfe. An algorithm for quadratic programming. \emph{Naval Research Logistics Quarterly} 3, 1956.
+\bibitem{lacoste} S.~Lacoste-Julien, M.~Jaggi. On the global linear convergence of Frank--Wolfe optimization variants. \emph{NeurIPS}, 2015.
+\end{thebibliography}
+
+\end{document}

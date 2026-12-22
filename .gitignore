@@ -1,0 +1,25 @@
+# Downloads used only to rebuild data/ (large, and available from their sources)
+*.gz
+*.zip
+*.npy
+raw/
+
+# Python
+__pycache__/
+*.pyc
+
+# LaTeX build files (the PDF itself is kept)
+docs/*.aux
+docs/*.log
+docs/*.out
+docs/*.toc
+docs/*.fls
+docs/*.fdb_latexmk
+docs/*.synctex.gz
+
+# Editors and operating systems
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
