@@ -49,3 +49,9 @@ function eRender(){
     FQX.value=`dot(w, pc(1, ${list}))`;FQY.value=`dot(w, pc(2, ${list}))`;FQW.value=list;$('qpar').checked=false;location.hash='plot';runPlot()});
   $('m9').textContent=`${items.length} words · ${comps.length} nonzero eigenvalue${comps.length>1?'s':''}${mode==='cov'?' (at most one fewer than the words, since centering removes one dimension)':''}.`;
 }
+
+// ---------- controls ----------
+FE=new TokenField($('ew'),{type:fieldType,onChange:()=>{clearTimeout(FE.t);FE.t=setTimeout(runEigen,450)},onSubmit:runEigen});
+$('eex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)eSetEx(E_EX[SP.kind][+b.dataset.k])});
+$('emat').addEventListener('change',runEigen);$('eshow').addEventListener('change',()=>{if(eLast)eRender()});
+{let ew=0;new ResizeObserver(()=>{const w=$('eout').clientWidth;if(eLast&&Math.abs(w-ew)>40){ew=w;eRender()}}).observe($('eout'))}

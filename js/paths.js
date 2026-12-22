@@ -124,3 +124,13 @@ function pDraw(){
   $('pcap').textContent=PLAIN?`Across: progress along the segment from start to end (0 to 1). Up: distance from the segment. Blue: p = ${p===Infinity?'∞':p}; gray: the other routes in the table.`:`Each word's place is measured in the full space: across is how far it has come along the straight segment from the start to the end (0 to 1), and up is how far it is from that segment, in the same units. The dashed line is the straight road; the blue route is p = ${p===Infinity?'∞':p}, and the gray ones are the other routes in the table.`;
 }
 function pSetEx(e){FPA.value=e[0];FPB.value=e[1];runPaths()}
+
+// ---------- controls ----------
+const pField=id=>new TokenField($(id),{type:()=>'word',onChange:()=>{clearTimeout(pField.t);pField.t=setTimeout(runPaths,450)},onSubmit:runPaths});
+FPA=pField('pa');FPB=pField('pb');
+$('pex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)pSetEx(P_EX[SP.kind][+b.dataset.k])});
+let praf=0;$('pp').addEventListener('input',()=>{cancelAnimationFrame(praf);praf=requestAnimationFrame(runPaths)});
+for(const id of ['ppinf','pk'])$(id).addEventListener('change',runPaths);
+$('psw').addEventListener('click',e=>{const tr=e.target.closest('tr[data-p]');if(!tr)return;const q=+tr.dataset.p;
+  if(q===Infinity)$('ppinf').checked=true;else{$('ppinf').checked=false;$('pp').value=Math.round(100*Math.log(q/0.5)/Math.log(64))}runPaths()});
+new ResizeObserver(()=>pDraw()).observe($('pfig'));

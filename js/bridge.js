@@ -197,3 +197,31 @@ function senseBridge(clues,O,f,m){
     return `<li><span class="n">${k+1}</span><span class="w">${esc(L.replace(/_/g,' '))}</span><span class="b"><i style="width:${Math.max(0,eq)*100}%"></i></span><span class="s">${eq.toFixed(3)}</span><span class="per">${defs}${per}</span></li>`}).join('');
   m.textContent=`Under each word: the senses of it that were used, then one line per clue: which sense of the clue matched, how common that sense is, and the cosine between the two senses.${lam?` Common-sense penalty λ = ${lam}.`:''}`;
 }
+
+// ---------- controls ----------
+F2=new TokenField($('clues'),{type:()=>'word',onChange:()=>{clearTimeout(F2.t);F2.t=setTimeout(run3,450)},onSubmit:run3});
+$('bex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){F2.value=EXAMPLES[SP.kind].b[+b.dataset.k];run3()}});
+let braf=0;$('bk').addEventListener('input',()=>{bDraw();cancelAnimationFrame(braf);braf=requestAnimationFrame(run3)});
+$('bscore').addEventListener('change',run3);
+for(const id of ['ba','bb'])$(id).addEventListener('change',()=>{const v=parseInf($(id).value);$(id).value=Number.isNaN(v)?(id==='ba'?'0':'1'):fmtV(Math.max(v,-0.5));bDraw();run3()});
+{ // dragging on the square and the arc; arrow keys nudge
+  const sqAt=e=>{const r=$('bsq').getBoundingClientRect(),gx=Math.min(1,Math.max(0,(e.clientX-r.left-36)/180)),gy=Math.min(1,Math.max(0,1-(e.clientY-r.top-10)/180));
+    for(const [a,b] of SQ_MARKS)if(Math.hypot(SQ_G(a)-gx,SQ_G(b)-gy)<0.035)return[a,b];
+    const rnd=v=>v===INF?INF:+v.toFixed(v<10?2:1);return[rnd(SQ_INV(gx)),rnd(SQ_INV(gy))]};
+  const arcAt=e=>{const r=$('barc').getBoundingClientRect();let ph=Math.atan2(e.clientX-r.left-115,-(e.clientY-r.top-112))*180/Math.PI;if(Math.abs(ph)>150)ph=ph>0?150:-150;
+    let psi=90+ph*45/150;for(const [m] of ARC_MARKS)if(Math.abs(m-psi)<1.2)psi=m;return+psi.toFixed(3)};
+  const drag=(el,fn)=>{let on=false;const box=el.closest('.sqbox'),stop=()=>{on=false;box.classList.remove('dragging')};
+    el.addEventListener('keydown',()=>el.classList.remove('pfocus'));el.addEventListener('blur',()=>el.classList.remove('pfocus'));
+    el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('pfocus');el.focus({preventScroll:true});on=true;box.classList.add('dragging');el.setPointerCapture(e.pointerId);fn(e)});
+    el.addEventListener('pointermove',e=>{if(on){e.preventDefault();fn(e)}});el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop)};
+  drag($('bsq'),e=>{const [a,b]=sqAt(e);$('ba').value=fmtV(a);bSet('bb',fmtV(b))});
+  drag($('barc'),e=>bSet('bpsi',arcAt(e)));
+  $('bpreB').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const [a,b]=SQ_MARKS[+t.dataset.i];$('ba').value=fmtV(a);bSet('bb',fmtV(b))});
+  $('bpreA').addEventListener('click',e=>{const t=e.target.closest('button');if(t)bSet('bpsi',t.dataset.d)});
+  $('bsq').addEventListener('keydown',e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!d)return;e.preventDefault();const O=bOpts();
+    const mv=(v,k)=>{const g=Math.min(1,Math.max(0,SQ_G(v)+k*0.01));const w=SQ_INV(g);return w===INF?INF:+w.toFixed(w<10?2:1)};$('ba').value=fmtV(mv(O.a,d[0]));bSet('bb',fmtV(mv(O.b,d[1])))});
+  $('barc').addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!d)return;e.preventDefault();bSet('bpsi',Math.min(135,Math.max(45,+$('bpsi').value+d*0.5)))});
+}
+for(const id of ['bctr','bcom','rare3','bcmp','bpos'])$(id).addEventListener('change',run3);
+function showPrior(){const l=PR_OF(+$('bprior').value);$('bprv').textContent=l?'λ = '+l:'off'}
+$('bprior').addEventListener('input',()=>{showPrior();clearTimeout(run3.p);run3.p=setTimeout(run3,250)});showPrior();

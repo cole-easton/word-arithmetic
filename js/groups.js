@@ -233,3 +233,20 @@ function gHeat(groups){
 }
 const gExLabel=e=>{const w=e[1].split(' ');return `${e[0]} · ${w.slice(0,3).join(', ')}, …`};
 function gSetEx(e){gCustom=true;gN=-1;FG.value=e[1];gN=e[1].split(' ').length;gDiv=new Set(e[2]);gDrawLine();runGroups()}
+
+// ---------- controls ----------
+FG=new TokenField($('gw'),{type:()=>'word',onChange:()=>{gSetN(gWords().words.length);clearTimeout(FG.t);FG.t=setTimeout(runGroups,450)},onSubmit:runGroups});
+$('gex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)gSetEx(G_EX[SP.kind][+b.dataset.k])});
+$('gpre').addEventListener('click',e=>{const b=e.target.closest('button[data-d]');if(!b)return;gCustom=true;gDiv=new Set(b.dataset.d.split(',').filter(Boolean).map(Number));gDrawLine();runGroups()});
+{ // the number line: click a gap to add or remove a divider, drag a divider to move it
+  const nl=$('gnl');let drag=null;
+  const gapAt=x=>{let best=null,bd=1e9;for(const g of nl.querySelectorAll('.gap')){const r=g.getBoundingClientRect(),d=Math.abs(r.left+r.width/2-x);if(d<bd){bd=d;best=g}}return best};
+  nl.addEventListener('pointerdown',e=>{const g=e.target.closest('.gap.on');if(!g||g.disabled)return;drag={from:+g.dataset.g,at:+g.dataset.g,x:e.clientX,moved:false};nl.setPointerCapture(e.pointerId);e.preventDefault()});
+  nl.addEventListener('pointermove',e=>{if(!drag)return;if(Math.abs(e.clientX-drag.x)>4)drag.moved=true;if(!drag.moved)return;
+    const g=gapAt(e.clientX);if(!g)return;const to=+g.dataset.g;if(to===drag.at||gDiv.has(to))return;gDiv.delete(drag.at);gDiv.add(to);drag.at=to;gCustom=true;gDrawLine()});
+  nl.addEventListener('pointerup',e=>{if(!drag)return;const d=drag;drag=null;if(!d.moved){gDiv.delete(d.from);gCustom=true;gDrawLine()}runGroups()});
+  nl.addEventListener('click',e=>{const g=e.target.closest('.gap');if(!g||g.classList.contains('on')&&e.detail)return;const i=+g.dataset.g;if(gDiv.has(i))gDiv.delete(i);else gDiv.add(i);gCustom=true;gDrawLine();runGroups();nl.querySelector(`.gap[data-g="${i}"]`)?.focus()});
+}
+let graf=0;$('gp').addEventListener('input',()=>{cancelAnimationFrame(graf);graf=requestAnimationFrame(runGroups)});
+for(const id of ['ginf','gctr'])$(id).addEventListener('change',runGroups);
+$('gprior').addEventListener('input',()=>{$('gprv').textContent=PR_OF(+$('gprior').value)?'λ = '+PR_OF(+$('gprior').value):'off';clearTimeout(runGroups.p);runGroups.p=setTimeout(runGroups,250)});

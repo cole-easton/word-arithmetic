@@ -30,3 +30,9 @@ function sweep(){
   const vs=items.map(x=>x.v),ps=[0.5,1,1.5,2,3,5,10,Infinity];
   $('sweep').innerHTML='<thead><tr><th>p</th><th>1st</th><th>2nd</th><th>3rd</th></tr></thead><tbody>'+ps.map(p=>{const r=results(center(p,vs),3,ex,lim);return `<tr><td>${p===Infinity?'∞':p}</td>${r.map(x=>`<td>${esc(x.w)} <span style="color:var(--mute)">${x.s.toFixed(2)}</span></td>`).join('')}</tr>`}).join('')+'</tbody>';
 }
+
+// ---------- controls ----------
+F3=new TokenField($('set'),{type:fieldType,onChange:()=>{clearTimeout(F3.t);F3.t=setTimeout(()=>{run2();sweep()},400)},onSubmit:()=>{run2();sweep()}});
+let raf=0;$('p').addEventListener('input',()=>{cancelAnimationFrame(raf);raf=requestAnimationFrame(run2)});
+$('pinf').addEventListener('change',run2);
+for(const id of ['hide2','rare2'])$(id).addEventListener('change',()=>{run2();sweep()});

@@ -103,3 +103,10 @@ function run1(){
     draw();
   }catch(e){m.className='msg err';m.textContent=e.message;$('r1').innerHTML='';lastPts=[];draw()}
 }
+
+// ---------- controls ----------
+F1=new TokenField($('expr'),{type:fieldType,onSubmit:run1,avg:true});
+$('ex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){F1.value=EXAMPLES[SP.kind].f[+b.dataset.k];run1()}});
+$('f1').addEventListener('submit',e=>{e.preventDefault();F1.commit(false);run1()});
+for(const id of ['hide','rare1'])$(id).addEventListener('change',run1);
+$('r1').addEventListener('click',e=>{const b=e.target.closest('button[data-i]');if(b)F1.append(+b.dataset.i)});

@@ -287,3 +287,18 @@ function sRender(){
   }
   $('sout').innerHTML=h;
 }
+
+// ---------- controls ----------
+$('svars').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;SUNK.splice(+b.dataset.k,1);sDrawVars()});
+const sAddVar=()=>{const name=$('svname').value.trim().toLowerCase(),msg=$('m7');
+  const err=!/^[a-z][a-z0-9_]{0,7}$/.test(name)?'A name starts with a letter and uses letters, digits or _ (up to 8).':FUN.has(name)||['inf','avg','mu'].includes(name)?`"${name}" is already used by the formula language.`:SUNK.some(u=>u.name===name)?`"${name}" is already an unknown.`:'';
+  if(err){msg.className='msg err';msg.textContent=err;return}
+  SUNK.push({name,kind:$('svkind').value});$('svname').value='';msg.textContent='';sDrawVars()};
+$('svadd').addEventListener('click',sAddVar);$('svname').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();sAddVar()}});
+$('saddc').addEventListener('click',()=>{const r=sAddRow('cond','');r.f.el.focus()});
+$('saddo').addEventListener('click',()=>{if($('saddo').getAttribute('aria-disabled')==='true')return;const r=sAddRow('max','');r.f.el.focus()});
+$('sex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)sSetEx(S_EX[SP.kind][+b.dataset.k])});
+$('sgo').addEventListener('click',runSolve);
+$('sweights').addEventListener('change',()=>{$('srows').classList.toggle('wts',$('sweights').checked);runSolve()});
+for(const id of ['scmp','sskip','srare'])$(id).addEventListener('change',runSolve);
+$('sstr').addEventListener('input',()=>{sUpdateStrict();clearTimeout(runSolve.s);runSolve.s=setTimeout(runSolve,350)});

@@ -151,3 +151,5 @@ class TokenField{
     this.onChange&&this.onChange();
   }
 }
+
+const fieldType=()=>SP&&SP.kind==='sense'?'sense':'word';

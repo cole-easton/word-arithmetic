@@ -66,3 +66,8 @@ function setMode(mode){
   $('modeWord').setAttribute('aria-pressed',mode==='word');$('modeNB').setAttribute('aria-pressed',mode==='nb');$('modeSense').setAttribute('aria-pressed',mode==='sense');
   fillInputs();
 }
+
+// ---------- controls ----------
+$('modeWord').addEventListener('click',()=>setMode('word'));
+$('modeSense').addEventListener('click',()=>setMode('sense'));
+$('modeNB').addEventListener('click',()=>setMode('nb'));

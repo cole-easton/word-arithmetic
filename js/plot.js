@@ -98,3 +98,11 @@ function qDraw(){
   s.innerHTML=g;
   $('qcap').textContent=PLAIN?`${front.length?'Purple: the Pareto front.':''}${showB?' Bands: the mean ± 1σ over the 20,000 most common entries.':''}${showC?' Gray: 2,000 common entries.':''}`.trim():`${two?'Each word sits at (across, up), the values of the two formulas, each on its own scale.':'Each word sits at the value of the formula.'}${front.length?' Purple: the Pareto front, joined by the edge of the region its words beat.':''}${showB?' The blue band'+(two?'s show':' shows')+' where common words usually fall: the mean plus or minus one standard deviation over the 20,000 most common entries.':''}${showC?' Gray dots are a sample of 2,000 common entries; hover one to see which.':''}`;
 }
+
+// ---------- controls ----------
+const qField=id=>new TokenField($(id),{type:fieldType,vars:id==='qw'?null:qVars,avg:id!=='qw',onChange:()=>{clearTimeout(qField.t);qField.t=setTimeout(runPlot,450)},onSubmit:runPlot});
+FQX=qField('qx');FQY=qField('qy');FQW=qField('qw');
+$('qex').addEventListener('click',e=>{const b=e.target.closest('button');if(b)qSetEx(Q_EX[SP.kind][+b.dataset.k])});
+for(const id of ['qcloud','qband'])$(id).addEventListener('change',qDraw);
+for(const id of ['qpar','qd1','qd2','qpool'])$(id).addEventListener('change',runPlot);
+new ResizeObserver(()=>qDraw()).observe($('qfig'));

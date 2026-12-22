@@ -206,3 +206,12 @@ function drawAxes(){
 const aro=new ResizeObserver(()=>drawAxes());aro.observe($('afig'));
 const AXF=()=>[FXL,FXR,FYL,FYR,FW];
 const setAxes=vals=>AXF().forEach((f,k)=>f.value=vals[k]||'');
+
+// ---------- controls ----------
+const axField=id=>{const f=new TokenField($(id),{type:fieldType,avg:id!=='aw',onChange:()=>{clearTimeout(axField.t);axField.t=setTimeout(runAxes,400)},onSubmit:runAxes});return f};
+FXL=axField('axL');FXR=axField('axR');FYL=axField('ayL');FYR=axField('ayR');FW=axField('aw');
+const axEx=()=>SP.kind==='sense'?AX_EX_S:AX_EX;
+$('aex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setAxes(axEx()[+b.dataset.k].slice(1));runAxes()}});
+$('aclear').addEventListener('click',()=>{setAxes([]);runAxes()});
+$('aref').addEventListener('change',runAxes);
+$('aperp').addEventListener('change',axAnimate);

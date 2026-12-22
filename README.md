@@ -41,7 +41,7 @@ chromium`; add `--quick` to skip clicking every example). It exits with an error
 | `js/examples.js` | the demo's examples | yes |
 | `js/modes.js` | switching and loading vector spaces, and what each one's boxes start with | yes |
 | `js/links.js` | links that reopen a tool with its inputs, and the tabs | yes |
-| `js/main.js` | connects the controls to the tools and starts the page | yes |
+| `js/main.js` | what the tools share (empty panels, results per list, merging senses), and starting the page | yes |
 | `demo.html` | redirect to `index.html?demo`, for old links | yes |
 | `data/vocab.js`, `data/vec1.js` … `vec5.js` | GloVe 6B 300d, 200,000 words, 8-bit | yes |
 | `data/paths.js` | 20 nearest neighbors of the 50,000 most common words (Paths) | yes |

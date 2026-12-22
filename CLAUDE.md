@@ -37,7 +37,8 @@ Cole owns the project and has a mathematics background. What has worked well:
 - **Plain script files.** The code is in `js/`, one file per tool plus shared parts (listed in `README.md`), loaded in
   the order at the end of `index.html`, `main.js` last. No ES modules: browsers block them on `file://`. All files
   share one set of top-level names, so a new name must not repeat one in another file or replace a browser built-in,
-  and code that runs while loading can only use files loaded before it.
+  and code that runs while loading can only use files loaded before it. A tool's controls are connected at the end of
+  its own file; `main.js` holds only what the tools share and the startup.
 - **Descriptions come in two versions**, side by side in `index.html`: `<span class="demo-only">` (fuller
   explanation, examples, intuition) and `<span class="plain-only">` (only what the tool computes and the
   definitions needed to read its output; no examples, motivation or commentary). Text written by scripts picks
