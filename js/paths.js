@@ -74,7 +74,7 @@ function pEnds(f,which){
 }
 let pEndIds=null; // the two ends are labeled by the words typed, with the sense number used
 const pLabel=i=>{if(SP.kind!=='sense')return SP.label(i);if(pEndIds)for(const e of pEndIds)if(e.ids.includes(i))return itemLabel(e.w,groupIn(e.w,i).ids);return groupLabel(i)};
-const pChip=i=>SP.kind==='sense'?`<span class="mtok s" title="${esc(SP.gloss(i))}">${esc(pLabel(i))}</span>`:`<span class="mtok">${esc(SP.label(i))}</span>`;
+const pChip=i=>SP.kind==='sense'?`<span class="mtok s"${hueCss(hueAt(i))} title="${esc(SP.gloss(i))}">${esc(pLabel(i))}</span>`:`<span class="mtok"${hueCss(hueAt(i))}>${esc(SP.label(i))}</span>`;
 let pLast=null;
 function runPaths(){const m=$('m6');m.className='msg';m.textContent='Finding routes…';clearTimeout(runPaths.t);runPaths.t=setTimeout(runPathsNow,20)}
 async function runPathsNow(){
@@ -113,7 +113,7 @@ function pDraw(){
   const sc=Math.min((Wd-2*pad-60)/(x1-x0),(H-2*pad-10)/y1),ox=pad+30+((Wd-2*pad-60)-(x1-x0)*sc)/2,X=v=>ox+(v-x0)*sc,Y=v=>H-pad-v*sc;
   let g=`<line x1="${X(0)}" y1="${Y(0)}" x2="${X(1)}" y2="${Y(0)}" stroke="var(--mute)" stroke-dasharray="4 4"/>`;
   for(const r of all)if(r!==cur)g+=`<polyline points="${r.path.map(i=>{const q=xy(i);return X(q[0])+','+Y(q[1])}).join(' ')}" fill="none" stroke="var(--mute)" stroke-opacity=".35" stroke-width="1.5"/>`;
-  g+=`<polyline points="${cur.path.map(i=>{const q=xy(i);return X(q[0])+','+Y(q[1])}).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5"/>`;
+  g+=`<polyline points="${cur.path.map(i=>{const q=xy(i);return X(q[0])+','+Y(q[1])}).join(' ')}" fill="none" stroke="var(--acc)" stroke-width="2.5" stroke-linejoin="round" class="route" pathLength="1"/>`;
   const boxes=cur.path.map(i=>{const [u,v]=xy(i);return[X(u)-6,Y(v)-6,X(u)+6,Y(v)+6]});
   cur.path.forEach((i,t)=>{const [u,v]=xy(i),cx=X(u),cy=Y(v),end=t===0||t===cur.path.length-1;g+=`<circle cx="${cx}" cy="${cy}" r="${end?6:4}" fill="${end?'var(--word)':'var(--acc)'}" stroke="var(--card)" stroke-width="2"><title>${esc(pLabel(i))}</title></circle>`;
     const lab=short(pLabel(i),18),w=lab.length*6.6+4;let best=null;
@@ -121,7 +121,7 @@ function pDraw(){
     if(best){boxes.push(best);g+=`<text x="${best[0]}" y="${best[3]-3}" style="font-size:12px"${end?' font-weight="500"':''}>${esc(lab)}</text>`}});
   g+=`<text x="${X(0)}" y="${H-8}" text-anchor="middle" fill="var(--mute)" style="font-size:11px">start</text><text x="${X(1)}" y="${H-8}" text-anchor="middle" fill="var(--mute)" style="font-size:11px">end</text>`;
   s.innerHTML=g;
-  $('pcap').textContent=PLAIN?`Across: progress along the segment from start to end (0 to 1). Up: distance from the segment. Blue: p = ${p===Infinity?'∞':p}; gray: the other routes in the table.`:`Each word's place is measured in the full space: across is how far it has come along the straight segment from the start to the end (0 to 1), and up is how far it is from that segment, in the same units. The dashed line is the straight road; the blue route is p = ${p===Infinity?'∞':p}, and the gray ones are the other routes in the table.`;
+  $('pcap').textContent=PLAIN?`Across: progress along the segment from start to end (0 to 1). Up: distance from the segment. Bright: p = ${p===Infinity?'∞':p}; faint: the other routes in the table.`:`Each word's place is measured in the full space: across is how far it has come along the straight segment from the start to the end (0 to 1), and up is how far it is from that segment, in the same units. The dashed line is the straight road; the bright route is p = ${p===Infinity?'∞':p}, and the faint ones are the other routes in the table.`;
 }
 function pSetEx(e){FPA.value=e[0];FPB.value=e[1];runPaths()}
 

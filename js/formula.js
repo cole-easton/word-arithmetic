@@ -45,16 +45,16 @@ function draw(){
   const X=lastPts.map(p=>{const v=new Float32Array(p.v);const l=norm(v)||1;return v.map(x=>x/l)});
   const resIdx=lastPts.findIndex(p=>p.kind==='res'),nb=lastPts.map((p,i)=>p.kind==='nb'?i:-1).filter(i=>i>=0);
   const {C,kept,prefix}=orderPlane(X,resIdx,nb);
-  $('cap').textContent=nb.length>1?`This view keeps the true order of the top ${prefix} of ${nb.length} neighbors, and ${Math.round(kept*100)}% of the ranking (top-weighted).`:'';
+  $('cap').textContent=nb.length>1?`This view keeps the true order of the top ${prefix} of ${nb.length} neighbors, and ${Math.round(kept*100)}% of the ranking (top-weighted). ${PLAIN?'Hue: the direction in the plane of the space\'s top two principal components.':'A word\'s color comes from its place in the space, so similar words usually look alike.'}`:'';
   const xs=C.map(c=>c[0]),ys=C.map(c=>c[1]);
   const pad=Wd<520?26:36,x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   const scale=Math.min((Wd-pad*2-80)/((x1-x0)||1),(H-pad*2)/((y1-y0)||1)),ox=(Wd-80-(x1-x0)*scale)/2,oy=(H-(y1-y0)*scale)/2;
   const sx=v=>ox+(v-x0)*scale,sy=v=>oy+(v-y0)*scale;
-  const col={in:'var(--word)',res:'var(--acc)',nb:'var(--ink)'};
-  const pts=lastPts.map((p,i)=>({...p,X:sx(C[i][0]),Y:sy(C[i][1]),r:p.kind==='res'?9:p.kind==='in'?6:4}));
-  const res=pts[resIdx];let h='';
-  if(nb.length){const R=Math.hypot(pts[nb[0]].X-res.X,pts[nb[0]].Y-res.Y);h+=`<circle cx="${res.X}" cy="${res.Y}" r="${R}" fill="none" stroke="var(--acc)" stroke-opacity=".35" stroke-dasharray="2 4"/>`}
-  for(const p of pts)if(p.kind==='in')h+=`<line x1="${p.X}" y1="${p.Y}" x2="${res.X}" y2="${res.Y}" stroke="var(--word)" stroke-opacity=".3" stroke-dasharray="3 4"/>`;
+  const pts=lastPts.map((p,i)=>({...p,X:sx(C[i][0]),Y:sy(C[i][1]),r:p.kind==='res'?11:p.kind==='in'?6:5,h:hueOf(p.v)}));
+  const res=pts[resIdx];let h='<defs><radialGradient id="soap" style="--wc:oklch(var(--bl) var(--bc) '+res.h+')"><stop offset=".35" stop-color="var(--wc)" stop-opacity=".12"/><stop offset=".8" stop-color="var(--wc)" stop-opacity=".45"/><stop offset="1" stop-color="var(--wc)" stop-opacity=".9"/></radialGradient></defs>';
+  const from=p=>`--h:${p.h};--dx:${(res.X-p.X).toFixed(1)}px;--dy:${(res.Y-p.Y).toFixed(1)}px`; // new dots start from the result
+  if(nb.length){const R=Math.hypot(pts[nb[0]].X-res.X,pts[nb[0]].Y-res.Y);h+=`<circle cx="${res.X}" cy="${res.Y}" r="${R}" fill="none" stroke="var(--mute)" stroke-opacity=".45" stroke-dasharray="1 5" stroke-linecap="round"/>`}
+  for(const p of pts)if(p.kind==='in')h+=`<line x1="${p.X}" y1="${p.Y}" x2="${res.X}" y2="${res.Y}" class="flow" style="--h:${p.h}"/>`;
   const boxes=pts.map(p=>[p.X-p.r,p.Y-p.r,p.X+p.r,p.Y+p.r]);
   const hit=b=>b[0]<2||b[2]>Wd-2||b[1]<2||b[3]>H-2||boxes.some(o=>b[0]<o[2]&&b[2]>o[0]&&b[1]<o[3]&&b[3]>o[1]);
   const rank={res:0,in:1,nb:2},order=[...pts].sort((a,b)=>rank[a.kind]-rank[b.kind]);
@@ -69,9 +69,10 @@ function draw(){
     cand.forEach(([x,y],q)=>{const b=[x,y,x+w,y+hh],c=cost(b)+q*0.01;if(c<best){best=c;pick=b;far=q>=8}});
     boxes.push(pick);
     if(far){const cx=Math.max(pick[0],Math.min(p.X,pick[2])),cy=Math.max(pick[1],Math.min(p.Y,pick[3]));labels+=`<line x1="${p.X}" y1="${p.Y}" x2="${cx}" y2="${cy}" stroke="var(--mute)" stroke-opacity=".5"/>`}
-    labels+=`<text x="${pick[0]}" y="${pick[1]+11.5}" ${p.kind!=='nb'?'font-weight="500"':''}>${esc(p.label)}</text>`;
+    labels+=`<text data-w="${esc(p.label)}" x="${pick[0]}" y="${pick[1]+11.5}" ${p.kind!=='nb'?'font-weight="600"':''}>${esc(p.label)}</text>`;
   }
-  for(const p of pts)h+=`<circle cx="${p.X}" cy="${p.Y}" r="${p.r}" fill="${col[p.kind]}" stroke="var(--card)" stroke-width="2"><title>${esc(p.label)}</title></circle>`;
+  for(const p of pts){const c=(r,cls)=>`<circle class="${cls}" cx="${p.X}" cy="${p.Y}" r="${r}"/>`;
+    h+=`<g class="dot" data-w="${esc(p.label)}" style="${from(p)}">${p.kind==='res'?c(p.r*2,'halo'):c(12,'hit')}${c(p.r,'m-'+p.kind)}<title>${esc(p.label)}</title></g>`}
   s.innerHTML=h+labels;
 }
 const ro=new ResizeObserver(()=>draw());ro.observe($('fig'));
@@ -79,7 +80,7 @@ const ro=new ResizeObserver(()=>draw());ro.observe($('fig'));
 // ---------- result lists ----------
 const senseTag=i=>SP.kind==='sense'?`<span class="pos">${POSNAME[SP.pos[i]]}</span>`:'';
 const head=(what,score,tip)=>`<li class="hd"><span class="n">#</span><span>${what}</span><span></span><span class="s" title="${esc(tip)}">${score}</span></li>`;
-const rows=list=>list.map((r,n)=>`<li><span class="n">${n+1}</span><span class="w"><button type="button" data-i="${r.i}">${esc(r.w)}</button>${senseTag(r.i)}</span><span class="b"><i style="width:${Math.max(0,r.s)*100}%"></i></span><span class="s">${r.s.toFixed(3)}</span>${SP.kind==='sense'?`<span class="per">${esc(short(SP.gloss(r.lead),110))}</span>`:''}</li>`).join('');
+const rows=list=>list.map((r,n)=>`<li data-w="${esc(r.w)}" style="--h:${hueAt(r.i)};--i:${n}"><span class="n">${n+1}</span><span class="w"><button type="button" data-i="${r.i}">${esc(r.w)}</button>${senseTag(r.i)}</span><span class="b"><i style="width:${Math.max(0,r.s)*100}%"></i></span><span class="s">${r.s.toFixed(3)}</span>${SP.kind==='sense'?`<span class="per">${esc(short(SP.gloss(r.lead),110))}</span>`:''}</li>`).join('');
 const unitWord=()=>SP.kind==='sense'?'Sense':'Word';
 
 // ---------- formula ----------
@@ -88,6 +89,7 @@ function run1(){
   const m=$('m1');m.className='msg';m.textContent='';
   const src=F1.value;if(!PLAIN)try{localStorage.setItem('wa-expr-'+SP.id,src)}catch(e){}
   const segs=F1.segments();$('tab-formula').classList.remove('nomap');
+  deepFocus(null);
   if(!src.trim()){$('r1').innerHTML='';$('sc1').innerHTML='';lastPts=[];draw();return}
   try{
     const {val,used,items}=evaluate(segs);
@@ -100,7 +102,7 @@ function run1(){
     $('r1').innerHTML=head(unitWord(),'Cosine to result','Cosine similarity between this result and the computed vector; 1 means the same direction.')+rows(res);
     m.textContent=`Result vector length ${norm(val.v).toFixed(3)} · ${hide?'formula words hidden from the list':'formula words shown in the list'}`;
     lastPts=[...items.slice(0,8).map(x=>({label:x.label,v:x.v,kind:'in'})),{label:'result',v:val.v,kind:'res'},...nbs.map(r=>({label:r.w,v:row(r.i),kind:'nb'}))];
-    draw();
+    draw();deepFocus(val.v,lastPts.filter(p=>p.kind==='in'),lastPts.filter(p=>p.kind==='nb'));
   }catch(e){m.className='msg err';m.textContent=e.message;$('r1').innerHTML='';lastPts=[];draw()}
 }
 

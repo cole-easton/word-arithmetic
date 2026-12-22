@@ -25,7 +25,7 @@ top-level names, loaded in the order listed at the end of `index.html` (`main.js
 because browsers block those on pages opened from disk.
 
 To check a change, run `python tests/smoke.py` (it needs `pip install playwright` and `playwright install
-chromium`; add `--quick` to skip clicking every example). It exits with an error and a list if anything fails.
+chromium`; add `--quick` to skip clicking every example, or `--only=1,2` to run some of its parts). It exits with an error and a list if anything fails.
 
 ## Files
 
@@ -34,6 +34,7 @@ chromium`; add `--quick` to skip clicking every example). It exits with an error
 | `index.html` | the page: its HTML and descriptions; `index.html?demo` is the version with examples | yes |
 | `app.css` | styles | yes |
 | `js/spaces.js` | shared helpers, the vector spaces, grouping of word senses | yes |
+| `js/hues.js` | word colors: a hue from each vector's place in the space | yes |
 | `js/bubbles.js`, `parser.js`, `fields.js` | word bubbles, the formula parser, the input boxes | yes |
 | `js/formula.js` | the Formula tab, the map, and the result lists other tabs share | yes |
 | `js/bridge.js`, `groups.js`, `paths.js`, `centers.js`, `axes.js`, `solve.js`, `plot.js`, `eigen.js` | one tool each | yes |
@@ -41,6 +42,7 @@ chromium`; add `--quick` to skip clicking every example). It exits with an error
 | `js/examples.js` | the demo's examples | yes |
 | `js/modes.js` | switching and loading vector spaces, and what each one's boxes start with | yes |
 | `js/links.js` | links that reopen a tool with its inputs, and the tabs | yes |
+| `js/scene.js` | the look in motion: background film, the word field in the header, panel edges, light and dark mode; no result depends on it | yes |
 | `js/main.js` | what the tools share (empty panels, results per list, merging senses), and starting the page | yes |
 | `demo.html` | redirect to `index.html?demo`, for old links | yes |
 | `data/vocab.js`, `data/vec1.js` … `vec5.js` | GloVe 6B 300d, 200,000 words, 8-bit | yes |

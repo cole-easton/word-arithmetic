@@ -6,14 +6,18 @@
 <title>Word Arithmetic</title>
 <meta property="og:title" content="Word Arithmetic">
 <meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%230b181c'/%3E%3Cpath d='M7 24 13 9l12 5' fill='none' stroke='%23f771a0' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M7 24 25 14' stroke='%23f2cd64' stroke-width='2.8' stroke-linecap='round'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Roboto+Mono&display=swap" rel="stylesheet">
-<script>document.documentElement.classList.toggle("demo",new URLSearchParams(location.search).has("demo"))</script>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anybody:wdth,wght@75..150,300..800&family=STIX+Two+Text:ital,wght@0,400..700;1,400..700&family=Spline+Sans:wght@300..700&family=Spline+Sans+Mono:wght@400..600&display=swap" rel="stylesheet">
+<script>document.documentElement.classList.toggle("demo",new URLSearchParams(location.search).has("demo"));try{if(localStorage.getItem("wa-theme")==="light")document.documentElement.dataset.theme="light"}catch(e){}</script>
 <link rel="stylesheet" href="app.css">
 </head>
 <body data-mode="word">
+<canvas id="film" aria-hidden="true"></canvas>
+<div class="shell">
 
-<header><div class="wrap">
+<header><canvas id="deep" aria-hidden="true"></canvas><div class="wrap">
   <h1>Word Arithmetic</h1>
   <p id="modeNote"><span class="demo-only">Type a formula of words. It's evaluated on GloVe word vectors, and you get the closest words, scored by cosine similarity (1 = same direction).</span><span class="plain-only">GloVe word vectors. Results are the nearest words by cosine similarity.</span></p>
   <div class="mode" role="group" aria-label="Vector space">
@@ -26,8 +30,21 @@
   <div class="status" id="status" role="status">Loading word vectors…</div>
 </div></header>
 
+<div class="tabrow"><nav class="tabs" role="tablist" aria-label="Tools">
+  <button type="button" role="tab" id="t-formula" aria-controls="tab-formula" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19 9 6l11 4"/><path d="m4 19 16-9" stroke-dasharray="2.5 3"/></svg>Formula</button>
+  <button type="button" role="tab" id="t-solve" aria-controls="tab-solve" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 8 12M12 6 4 18M16 10h5M16 14h5"/></svg>Solve</button>
+  <button type="button" role="tab" id="t-axes" aria-controls="tab-axes" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/><circle cx="17" cy="7" r="1.8"/></svg>Axes</button>
+  <button type="button" role="tab" id="t-plot" aria-controls="tab-plot" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4v16h16"/><circle cx="9" cy="14" r="1.5"/><circle cx="13" cy="9" r="1.5"/><circle cx="18" cy="11" r="1.5"/></svg>Plot</button>
+  <button type="button" role="tab" id="t-eigen" aria-controls="tab-eigen" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.5" ry="4.5" transform="rotate(-35 12 12)"/><path d="m4.5 17.3 15-10.6M9.5 8.3l5 7.4"/></svg>Eigen</button>
+  <button type="button" role="tab" id="t-bridge" aria-controls="tab-bridge" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 0 1 16 0"/><circle cx="4" cy="18" r="1.8"/><circle cx="20" cy="18" r="1.8"/><circle cx="12" cy="9" r="1.8" fill="currentColor"/></svg>Bridge</button>
+  <button type="button" role="tab" id="t-groups" aria-controls="tab-groups" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="9" r="5"/><circle cx="16" cy="15" r="5"/></svg>Groups</button>
+  <button type="button" role="tab" id="t-paths" aria-controls="tab-paths" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 18 5-7 5 3 6-9"/><circle cx="4" cy="18" r="1.6" fill="currentColor"/><circle cx="20" cy="5" r="1.6" fill="currentColor"/></svg>Paths</button>
+  <button type="button" role="tab" id="t-centers" aria-controls="tab-centers" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-dasharray="3 3.6"/><circle cx="12" cy="12" r="2" fill="currentColor"/></svg>Centers</button>
+  <button type="button" role="tab" id="t-reference" aria-controls="tab-reference" aria-selected="false" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v16H6zM9.5 9h5M9.5 13h5"/></svg>Reference</button>
+</nav></div>
+<div class="util"><button type="button" class="copylink" id="copylink" title="Copy a link that reopens this tool with everything you've entered">Copy link</button><button type="button" class="copylink" id="theme"></button></div>
+
 <main><div class="wrap grid">
-<div class="tabrow"><nav class="tabs" role="tablist" aria-label="Tools"><button type="button" role="tab" id="t-formula" aria-controls="tab-formula" aria-selected="false" tabindex="-1">Formula</button><button type="button" role="tab" id="t-solve" aria-controls="tab-solve" aria-selected="false" tabindex="-1">Solve</button><button type="button" role="tab" id="t-axes" aria-controls="tab-axes" aria-selected="false" tabindex="-1">Axes</button><button type="button" role="tab" id="t-plot" aria-controls="tab-plot" aria-selected="false" tabindex="-1">Plot</button><button type="button" role="tab" id="t-eigen" aria-controls="tab-eigen" aria-selected="false" tabindex="-1">Eigen</button><button type="button" role="tab" id="t-bridge" aria-controls="tab-bridge" aria-selected="false" tabindex="-1">Bridge</button><button type="button" role="tab" id="t-groups" aria-controls="tab-groups" aria-selected="false" tabindex="-1">Groups</button><button type="button" role="tab" id="t-paths" aria-controls="tab-paths" aria-selected="false" tabindex="-1">Paths</button><button type="button" role="tab" id="t-centers" aria-controls="tab-centers" aria-selected="false" tabindex="-1">Centers</button><button type="button" role="tab" id="t-reference" aria-controls="tab-reference" aria-selected="false" tabindex="-1">Reference</button></nav><button type="button" class="copylink" id="copylink" title="Copy a link that reopens this tool with everything you've entered">Copy link</button></div>
 
   <div class="panel fpanel" id="tab-formula" role="tabpanel" aria-labelledby="t-formula">
     <section class="card f-in">
@@ -47,7 +64,7 @@
       <div class="msg" id="m1"></div>
     </section>
     <section class="card f-map out">
-      <div class="key"><span style="--c:var(--word)">in formula</span><span style="--c:var(--acc)">result</span><span style="--c:var(--ink)">nearest</span></div>
+      <div class="key"><span class="k-in">in formula</span><span class="k-res">result</span><span>nearest</span></div>
       <div class="fig" id="fig"><svg id="svg" role="img" aria-label="Two-dimensional view of the vectors involved"></svg></div>
       <div class="cap" id="cap"></div>
     </section>
@@ -144,7 +161,7 @@
         <p class="note"><span class="demo-only">A word is <b>beaten</b> if another word is at least as good on both formulas and better on one; the <b>Pareto front</b> is the words nothing beats, the best trade-offs. Maximizing any weighted sum of the two formulas, or one formula with a floor on the other, always picks a word on the front.</span><span class="plain-only">The <b>Pareto front</b> is the words that no other word matches on both formulas while beating on one.</span></p>
         <p class="note"><span class="demo-only">Type <code>w</code> and it becomes the variable bubble. Formulas may use everything the Formula tab allows except <code>center</code> and <code>median</code> of expressions containing <i>w</i>.</span><span class="plain-only"><code>w</code> is the word being placed. <code>center</code> and <code>median</code> can't contain <i>w</i>.</span></p>
       </div>
-      <div class="l-fig"><div class="key"><span class="bandkey">typical range</span><span style="--c:var(--acc)">your words</span><span style="--c:var(--mute)" id="qkc" hidden>common words</span><span style="--c:var(--g3)" id="qkp" hidden>Pareto front</span></div><div class="fig" id="qfig"><svg id="qsvg" role="img" aria-label="Words placed by the two formulas"></svg></div><div class="cap" id="qcap"></div></div>
+      <div class="l-fig"><div class="key"><span class="bandkey">typical range</span><span style="--c:var(--acc)">your words</span><span style="--c:var(--mute)" id="qkc" hidden>common words</span><span style="--c:var(--g2)" id="qkp" hidden>Pareto front</span></div><div class="fig" id="qfig"><svg id="qsvg" role="img" aria-label="Words placed by the two formulas"></svg></div><div class="cap" id="qcap"></div></div>
       <div class="l-out"><div class="scroll"><table id="qtab"></table></div></div>
     </div>
   </section>
@@ -190,7 +207,7 @@
           <span class="note" id="barcinfo"></span><div class="bpre" id="bpreA"></div></div></div></div>
         <div class="opts" style="margin-top:4px">
           <label class="wonly"><input type="checkbox" id="bctr" checked> Center the space</label>
-          <label class="wonly gonly"><input type="checkbox" id="bcom" checked> Skip generic words (close to <i>μ</i>)</label>
+          <label class="wonly gonly"><input type="checkbox" id="bcom" checked> <span>Skip generic words (close to <i>μ</i>)</span></label>
           <label class="wonly"><input type="checkbox" id="rare3"> Include rare words in results</label>
           <label class="sonly"><input type="checkbox" id="bcmp" checked> Skip compounds containing a clue</label>
           <label class="sonly prl">Prefer common senses <input type="range" id="bprior" min="0" max="100" step="1" value="0"><span id="bprv">off</span></label>
@@ -321,6 +338,7 @@
       </div>
       <p style="margin-top:16px"><b>About unit().</b> Results are ranked by cosine, so the length of the final result never matters and <code>unit(…)</code> around a whole formula changes nothing. Inside a sum it does matter: <code>king + t*unit(woman - man)</code> walks exactly distance t along the woman − man direction, whatever that difference's own length. Try t = 0.5, then 1.5, which overshoots past queen toward "mother" and "her".</p>
       <p>Each word vector is scaled to length 1 before any arithmetic, as gensim does. Hiding the formula's words matters: without it, <code>king - man + woman</code> often returns <code>king</code> first. Click any result to add it to the formula as a bubble.</p>
+      <p><b>About the colors.</b> A word's color is its place in the space: the hue is its angle in the plane of the vocabulary's first two principal components, so words with similar vectors usually have similar colors. Two dimensions out of 300 can't show everything, so unrelated words can share a color too. The field at the top of the page places words on the first three components: a hand-picked set of everyday words, among unnamed dots sampled from the vocabulary. When the Formula tab has a result, the field turns to face it and shows its own words instead.</p>
       <p><b>About the map.</b> It shows a flat slice of a 300-dimensional space, chosen so that the distances from the result to its neighbors keep the ranked order as well as possible, with the top of the list weighted most. Both axes use the same scale. The caption says how much of the order survived.</p>
       <p style="color:var(--mute);font-size:14px">Words: GloVe 6B (Wikipedia 2014 + Gigaword 5, Stanford NLP), 300 dimensions, the 200,000 most frequent plain lowercase words at 8-bit precision. Any of them can be used in a formula; results come from the 100,000 most common unless you tick "Include rare words," since rare words have noisier vectors.</p>
       <p style="color:var(--mute);font-size:14px">Word senses: LMMS-SP synset vectors (Loureiro, Jorge &amp; Camacho-Collados, 2022), BERT-large, the authors' own 300-dimension version, one vector for each of WordNet 3.0's 117,659 synsets, with WordNet definitions. They're centered before storing (raw, two random senses average a cosine of 0.64) and kept at 8-bit precision.</p>
@@ -338,9 +356,11 @@
 
 </div></main>
 <dialog id="refdlg" aria-labelledby="refdlgh"><div class="dlghead"><h2 id="refdlgh">Formula reference</h2><button type="button" class="chip" id="refclose">Close</button></div><div id="refbody"></div></dialog>
-<footer><div class="wrap credits">Data: GloVe (public domain) · ConceptNet Numberbatch by Luminoso Technologies, Inc., adapted, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · LMMS-SP by Loureiro, Jorge &amp; Camacho-Collados · WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. <a href="#reference" class="tolic">Credits and licenses</a></div><div class="wrap">How it works: <a href="docs/word-arithmetic.pdf">algorithms and design decisions</a> (PDF, 22 pages) · <a href="index.html" class="demo-only">Plain version, without examples</a><a href="index.html?demo" class="plain-only">Demo with examples</a></div></footer>
+<footer><div class="wrap credits">Data: GloVe (public domain) · ConceptNet Numberbatch by Luminoso Technologies, Inc., adapted, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · LMMS-SP by Loureiro, Jorge &amp; Camacho-Collados · WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. <a href="#reference" class="tolic">Credits and licenses</a></div><div class="wrap">How it works: <a href="docs/word-arithmetic.pdf">algorithms and design decisions</a> (PDF, 24 pages) · <a href="index.html" class="demo-only">Plain version, without examples</a><a href="index.html?demo" class="plain-only">Demo with examples</a></div></footer>
+</div>
 
 <script src="js/spaces.js"></script>
+<script src="js/hues.js"></script>
 <script src="js/bubbles.js"></script>
 <script src="js/parser.js"></script>
 <script src="js/fields.js"></script>
@@ -357,6 +377,7 @@
 <script src="js/plot.js"></script>
 <script src="js/eigen.js"></script>
 <script src="js/links.js"></script>
+<script src="js/scene.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

@@ -71,7 +71,7 @@ function showTab(key,focus){
   if(!TABKEYS.includes(key))key='formula';
   for(const k of TABKEYS){const on=k===key,b=$('t-'+k);b.setAttribute('aria-selected',on);b.tabIndex=on?0:-1;$('tab-'+k).hidden=!on}
   const b=$('t-'+key);if(focus)b.focus();b.scrollIntoView({block:'nearest',inline:'nearest'});
-  const nav=document.querySelector('.tabrow'),top=nav.getBoundingClientRect().top+scrollY;if(scrollY>top)scrollTo(0,top);
+  const nav=document.querySelector('.tabrow'),strip=nav.offsetWidth>innerWidth*.8?nav.offsetHeight:0,top=document.querySelector('main').getBoundingClientRect().top+scrollY-strip;if(scrollY>top)scrollTo(0,top); // the tabs are a rail on wide screens, a strip on narrow ones
   onTabShown(key);
 }
 function onTabShown(key){ // drawings measure their box, which is empty while a panel is hidden
@@ -81,7 +81,7 @@ const tabFromHash=()=>decodeURIComponent(location.hash.slice(1).split('?')[0]).t
 document.querySelector('.tabs').addEventListener('click',e=>{const b=e.target.closest('[role=tab]');if(!b)return;const k=b.id.slice(2);if(tabFromHash()!==k)location.hash=k;else showTab(k)});
 document.querySelector('.tabs').addEventListener('keydown',e=>{
   const i=TABKEYS.indexOf(document.activeElement.id.slice(2));if(i<0)return;let j=null;
-  if(e.key==='ArrowRight')j=(i+1)%TABKEYS.length;else if(e.key==='ArrowLeft')j=(i-1+TABKEYS.length)%TABKEYS.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=TABKEYS.length-1;
+  if(e.key==='ArrowRight'||e.key==='ArrowDown')j=(i+1)%TABKEYS.length;else if(e.key==='ArrowLeft'||e.key==='ArrowUp')j=(i-1+TABKEYS.length)%TABKEYS.length;else if(e.key==='Home')j=0;else if(e.key==='End')j=TABKEYS.length-1;
   if(j===null)return;e.preventDefault();history.replaceState(null,'','#'+TABKEYS[j]);showTab(TABKEYS[j],true)});
 addEventListener('hashchange',()=>{showTab(tabFromHash());if(location.hash.includes('?'))applyLink()});
 document.querySelector('.tolic').addEventListener('click',e=>{e.preventDefault();location.hash='reference';setTimeout(()=>$('licenses').scrollIntoView({behavior:'smooth',block:'start'}),60)});

@@ -30,9 +30,9 @@ function gDrawLine(){
   }
   el.innerHTML=html;
   const sz=gSizes();
-  const nw=PLAIN?`${gN} word${gN===1?'':'s'}`:`${gN} word${gN===1?'':'s'}, one square each (add or remove words in the box to change this)`;
-  $('gsz').innerHTML=sz.length<2?`${nw}. One group so far: click between two squares to add a divider.`
-    :`${nw}: <b>${sz.join(' + ')}</b>, ${gCount(sz).toLocaleString()} possible splits. Click between squares to add or remove a divider; drag one to move it.`;
+  const nw=PLAIN?`${gN} word${gN===1?'':'s'}`:`${gN} word${gN===1?'':'s'}, one dot each (add or remove words in the box to change this)`;
+  $('gsz').innerHTML=sz.length<2?`${nw}. One group so far: click between two dots to add a divider.`
+    :`${nw}: <b>${sz.join(' + ')}</b>, ${gCount(sz).toLocaleString()} possible splits. Click between dots to add or remove a divider; drag one to move it.`;
   const pre=[];if(gN>=3)pre.push(['Odd one out',[gN-1]]);
   for(let k=2;k<=gN/2;k++)if(gN%k===0){const d=[];for(let x=k;x<gN;x+=k)d.push(x);pre.push([k===2?'Pairs':`Groups of ${k}`,d])}
   $('gpre').innerHTML=pre.map(([t,d])=>`<button type="button" class="chip" data-d="${d.join(',')}">${t}</button>`).join('');
@@ -229,7 +229,7 @@ function gHeat(groups){
     s+=`<rect x="${L+c*cell}" y="${L+r*cell}" width="${cell-1}" height="${cell-1}" fill="${v>=0?'var(--acc)':'var(--word)'}" fill-opacity="${(0.08+0.92*op).toFixed(3)}"><title>${esc(lab(a))} · ${esc(lab(b))}: ${v.toFixed(2)}</title></rect>`}));
   for(const [a,b,k] of bounds)s+=`<rect x="${L+a*cell-1.5}" y="${L+a*cell-1.5}" width="${(b-a)*cell+2}" height="${(b-a)*cell+2}" fill="none" stroke="${GPAL[k%GPAL.length]}" stroke-width="3" rx="3"/>`;
   $('gsvg').setAttribute('viewBox',`0 0 ${W} ${H}`);$('gsvg').style.maxWidth=W+'px';$('gsvg').innerHTML=s.replace(/^<svg[^>]*>/,'');
-  $('gcap').textContent=PLAIN?`Cosine between every pair${O.ctr?' (centered)':''}, in the order of the best split; outlined blocks are its groups${O.G.some(v=>v<0)?', pink is negative':''}.`:`Cosine between every pair of words${O.ctr?' (centered space)':''}${SP.kind==='sense'?', using the senses each word has in the best split':''}, in the order of the best split. Darker blue is more similar${O.G.some(v=>v<0)?', pink means negative':''}; the outlined blocks are its groups. Dark cells outside the blocks are links the split had to break, the red herrings.`;
+  $('gcap').textContent=PLAIN?`Cosine between every pair${O.ctr?' (centered)':''}, in the order of the best split; outlined blocks are its groups${O.G.some(v=>v<0)?', rose is negative':''}.`:`Cosine between every pair of words${O.ctr?' (centered space)':''}${SP.kind==='sense'?', using the senses each word has in the best split':''}, in the order of the best split. Stronger color is more similar${O.G.some(v=>v<0)?', rose means negative':''}; the outlined blocks are its groups. Strong cells outside the blocks are links the split had to break, the red herrings.`;
 }
 const gExLabel=e=>{const w=e[1].split(' ');return `${e[0]} · ${w.slice(0,3).join(', ')}, …`};
 function gSetEx(e){gCustom=true;gN=-1;FG.value=e[1];gN=e[1].split(' ').length;gDiv=new Set(e[2]);gDrawLine();runGroups()}

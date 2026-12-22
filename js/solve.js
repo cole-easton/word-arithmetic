@@ -39,7 +39,7 @@ function sSetEx(e){
   runSolve();
 }
 function sLabel(c){return SP.kind==='sense'?groupLabel(c):SP.label(c)}
-function sChip(c){return SP.kind==='sense'?`<span class="mtok s" title="${esc(SP.gloss(c))}">${esc(groupLabel(c))}</span>`:`<span class="mtok">${esc(SP.label(c))}</span>`}
+function sChip(c){return SP.kind==='sense'?`<span class="mtok s"${hueCss(hueAt(c))} title="${esc(SP.gloss(c))}">${esc(groupLabel(c))}</span>`:`<span class="mtok"${hueCss(hueAt(c))}>${esc(SP.label(c))}</span>`}
 const fmtE=e=>{const v=Math.sqrt(Math.max(0,e));return v<5e-5?(v<1e-12?'0':v.toExponential(1)):v.toFixed(4)};
 const fmtN=v=>Math.abs(v)>=1e4||(Math.abs(v)<1e-3&&v!==0)?v.toExponential(2):(+v.toFixed(3)).toString();
 let solveRun=0;

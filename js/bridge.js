@@ -163,7 +163,7 @@ function run3now(){
     const per=sense
       ?clues.map((c,ci)=>{const a=cb[ci].arg[r],no=SP.senses(c.w).indexOf(a)+1;return `<span class="win" title="${esc(SP.gloss(a))}">${esc(c.w.replace(/_/g,' '))} ${no} (${esc(short(SP.gloss(a),34))}) ${cb[ci].best[r].toFixed(2)}</span>`}).join(' ')
       :'Cosine with '+clues.map((c,ci)=>`${esc(c.w)} ${cb[ci].best[r].toFixed(2)}`).join(' · ');
-    return `<li><span class="n">${k+1}</span><span class="w">${esc(SP.label(r))}${senseTag(r)}</span><span class="b"><i style="width:${Math.max(0,eq)*100}%"></i></span><span class="s">${eq.toFixed(3)}</span><span class="per">${sense?esc(short(SP.gloss(r),110))+'<br>':''}${per}</span></li>`}).join('');
+    return `<li style="--h:${hueAt(r)};--i:${k}"><span class="n">${k+1}</span><span class="w">${esc(SP.label(r))}${senseTag(r)}</span><span class="b"><i style="width:${Math.max(0,eq)*100}%"></i></span><span class="s">${eq.toFixed(3)}</span><span class="per">${sense?esc(short(SP.gloss(r),110))+'<br>':''}${per}</span></li>`}).join('');
   m.textContent=sense?'Under each result: the sense of each clue that links to it best, and the cosine between them.'
     :`Under each word: its cosine with each clue${centered?', measured in the centered space':''}.`;
 }
@@ -194,7 +194,7 @@ function senseBridge(clues,O,f,m){
     const per=clues.map((c,ci)=>{const r=pk[ci],a=cb[ci].arg[r],cs=dotRow(r,row(a)),g=groupIn(c.w,a);
       return `<span class="line">“${esc(c.w.replace(/_/g,' '))}” as <b>${esc(lab(c.w,a))}</b>, ${esc(short(SP.gloss(g.lead),48))} <span class="pp">(${pct(g.p)} of uses)</span> → cosine <b>${cs.toFixed(2)}</b> with <b>${esc(lab(L,r))}</b></span>`}).join('');
     const defs=used.map(r=>`<b>${esc(lab(L,r))}</b>: ${esc(short(SP.gloss(groupIn(L,r).lead),70))}`).join(' · ');
-    return `<li><span class="n">${k+1}</span><span class="w">${esc(L.replace(/_/g,' '))}</span><span class="b"><i style="width:${Math.max(0,eq)*100}%"></i></span><span class="s">${eq.toFixed(3)}</span><span class="per">${defs}${per}</span></li>`}).join('');
+    return `<li style="--h:${hueAt(pk[0])};--i:${k}"><span class="n">${k+1}</span><span class="w">${esc(L.replace(/_/g,' '))}</span><span class="b"><i style="width:${Math.max(0,eq)*100}%"></i></span><span class="s">${eq.toFixed(3)}</span><span class="per">${defs}${per}</span></li>`}).join('');
   m.textContent=`Under each word: the senses of it that were used, then one line per clue: which sense of the clue matched, how common that sense is, and the cosine between the two senses.${lam?` Common-sense penalty λ = ${lam}.`:''}`;
 }
 

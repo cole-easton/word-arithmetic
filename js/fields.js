@@ -6,12 +6,12 @@ function bubble(g){
   const c=document.createElement('span');c.contentEditable='false';c.dataset.w=g.w;
   if(g.k==='var'){c.className='tok var';c.dataset.var=g.name;c.textContent=g.name;c.title='An unknown';return c}
   if(g.k==='avg'){c.className='tok avg';c.dataset.avg='1';c.textContent='μ';c.title='μ: the average word (mean of the 20,000 most common word vectors)';return c}
-  if(g.k==='sense'){c.className='tok';c.dataset.syn=g.ids.map(i=>SP.names[i]).join('+');c.title=senseTitle(g.w,g.ids);const n=senseNums(g.w,g.ids);c.innerHTML=`${esc(g.w.replace(/_/g,' '))}${n?`<small>${n}</small>`:''}`}
-  else{c.className='tok w';c.textContent=g.w.replace(/_/g,' ')}
+  if(g.k==='sense'){c.className='tok';c.style.setProperty('--h',hueAt(g.ids[0]));c.dataset.syn=g.ids.map(i=>SP.names[i]).join('+');c.title=senseTitle(g.w,g.ids);const n=senseNums(g.w,g.ids);c.innerHTML=`${esc(g.w.replace(/_/g,' '))}${n?`<small>${n}</small>`:''}`}
+  else{c.className='tok w';c.textContent=g.w.replace(/_/g,' ');const h=hueWord(g.w);if(h!=null)c.style.setProperty('--h',h)}
   return c;
 }
 const senseTitle=(w,ids)=>{const l=SP.senses(w)||[];return ids.map(i=>`${w.replace(/_/g,' ')} ${l.indexOf(i)+1}: ${SP.gloss(i)}`).join('\n')};
-const miniBubbles=(s,type,vars)=>segment(s,type,vars).map(g=>g.k==='text'?esc(g.t):g.k==='avg'?'<span class="mtok"><i>μ</i></span>':g.k==='var'?`<span class="mtok var">${esc(g.name)}</span>`:g.k==='word'?`<span class="mtok">${esc(g.w.replace(/_/g,' '))}</span>`:`<span class="mtok s" title="${esc(senseTitle(g.w,g.ids))}">${esc(g.w.replace(/_/g,' '))}${senseNums(g.w,g.ids)?`<small>${senseNums(g.w,g.ids)}</small>`:''}</span>`).join('');
+const miniBubbles=(s,type,vars)=>segment(s,type,vars).map(g=>g.k==='text'?esc(g.t):g.k==='avg'?'<span class="mtok avg"><i>μ</i></span>':g.k==='var'?`<span class="mtok var">${esc(g.name)}</span>`:g.k==='word'?`<span class="mtok"${hueCss(hueWord(g.w))}>${esc(g.w.replace(/_/g,' '))}</span>`:`<span class="mtok s"${hueCss(hueAt(g.ids[0]))} title="${esc(senseTitle(g.w,g.ids))}">${esc(g.w.replace(/_/g,' '))}${senseNums(g.w,g.ids)?`<small>${senseNums(g.w,g.ids)}</small>`:''}</span>`).join('');
 
 class TokenField{
   constructor(el,{type,onChange,onSubmit,avg,vars}){

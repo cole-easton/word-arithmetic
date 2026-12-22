@@ -241,11 +241,11 @@ The horizontal position is $a+b\cos\theta_0=a+cb=\big[(p-cq)+c(q-cp)\big]/(1-c^2
 So in the true-angle drawing a perpendicular dropped from a dot to the horizontal axis lands at $p$, and a line through the dot parallel to $\hy$ lands at $a$; the two agree only when $c=0$. An earlier version offered both ``parallel'' readings $(a,b)$ and ``perpendicular'' readings $(p,q)$ as alternative coordinates. The perpendicular pair are coordinates in the dual basis, and drawing them at right angles maps $(u,v)\mapsto(u,\,cu+sv)$ with $s=\sin\theta_0$, which is not the shear of the true picture: it moved, for example, grapefruit across the horizontal axis. Since a picture that changes which side of an axis a word is on cannot be the same space redrawn, the perpendicular reading was removed. The one advantage it had, that its numbers match the one-axis plot, is recovered by the proposition above in the true-angle drawing.
 
 \subsection{The typical range}
-The blue band shows where ordinary entries fall: the mean $\pm$ one standard deviation of each coordinate over the 20{,}000 most common entries. For a coefficient, the set of points with a fixed $a$ is a line parallel to $\hy$, so each band is drawn parallel to the \emph{other} axis. The table gives each word's coordinates and how many standard deviations they are from the band's middle.
+The shaded band shows where ordinary entries fall: the mean $\pm$ one standard deviation of each coordinate over the 20{,}000 most common entries. For a coefficient, the set of points with a fixed $a$ is a line parallel to $\hy$, so each band is drawn parallel to the \emph{other} axis. The table gives each word's coordinates and how many standard deviations they are from the band's middle.
 
 \section{Groups: odd one out and Connections}\label{sec:groups}
 \subsection{Problem}
-Given $n$ words and group sizes $s_1+\dots+s_m=n$ chosen on a number line (one square per word; dividers can be added, removed or dragged), find the partitions into unlabeled groups of those sizes with the smallest
+Given $n$ words and group sizes $s_1+\dots+s_m=n$ chosen on a number line (one dot per word; dividers can be added, removed or dragged), find the partitions into unlabeled groups of those sizes with the smallest
 \[
 J=\sum_{g}\sum_{i\in g} d_i^{\,p},\qquad d_i=\|\x_i-\cc_g\|,\ \ \cc_g=\text{the $p$-center of group } g,
 \]
@@ -297,7 +297,7 @@ A completion is a set of disjoint groups covering $U$. For each such group, $\op
 \paragraph{Limits.} Up to 20 words (16 in sense mode, where groups also choose senses), at most 200{,}000 possible groups to score, and a budget of six million search steps; if the budget is hit, the page says the results are the best found rather than guaranteed best.
 
 \subsection{Display}
-Groups are matched to the number line's segments by size and colored to match. For the best split, each group shows the entries nearest its center: in Words mode in the centered space, skipping generic words and the group's own words and plurals; in sense mode restricted to the part of speech most of the group's chosen senses share. In runner-up splits, groups identical to the best split's are dimmed, and words outlined are those not from the group most of their new group-mates came from. The figure shows the cosine between every pair of words (in the senses of the best split) ordered by that split: tight groups are dark blocks on the diagonal, and dark cells outside the blocks are links the split had to break, the red herrings.
+Groups are matched to the number line's segments by size and colored to match. For the best split, each group shows the entries nearest its center: in Words mode in the centered space, skipping generic words and the group's own words and plurals; in sense mode restricted to the part of speech most of the group's chosen senses share. In runner-up splits, groups identical to the best split's are dimmed, and words outlined are those not from the group most of their new group-mates came from. The figure shows the cosine between every pair of words (in the senses of the best split) ordered by that split: tight groups are strongly colored blocks on the diagonal, and strong cells outside the blocks are links the split had to break, the red herrings.
 
 \paragraph{Observations.} In Words mode, metals/golf clubs/cheeses/chess pieces is solved despite iron and bishop being red herrings, but cranes go with the machines and jack with the birds; sense mode solves it (crane, the bird). For whale, dolphin, shark, seal, Words mode calls \emph{seal} the odd one out, because the word has other meanings, while sense mode picks \emph{shark}. Given bass, drum and three fish, sense mode files \emph{drum} with the fish: WordNet lists drum (drumfish) as a fish.
 
@@ -320,7 +320,7 @@ For each word $w$ on a route, with $a,b$ the route's ends, the plot shows two ex
 \[
 x=\frac{(w-a)\cdot(b-a)}{\|b-a\|^2},\qquad y=\frac{\|(w-a)-x\,(b-a)\|}{\|b-a\|},
 \]
-how far along the straight segment the word has come and how far it is from that segment, both in units of the segment's length, drawn at equal scale. The dashed line is the straight road; the current route is drawn in blue and the other routes of the table in gray.
+how far along the straight segment the word has come and how far it is from that segment, both in units of the segment's length, drawn at equal scale. The dashed line is the straight road; the current route is drawn bright and the other routes of the table faint.
 
 \subsection{Observations}
 In Words mode, caterpillar $\to$ butterfly at $p\le4$ runs caterpillar $\to$ lucent $\to$ mci $\to$ sprint $\to$ freestyle $\to$ butterfly: Caterpillar the company, then telecom companies, then a race, then a swimming stroke. One vector per word lets a route change meaning midway. At $p=\infty$ it goes through alcoa, metals, chemicals, pesticides and insects instead. Sense mode starts from the larva and takes a single step. hot $\to$ cold is a single step up to $p=4$, goes through cool at $p=8$, and through cool and warm at $p=16$ and $\infty$. In sense mode at large $p$, routes become long walks through WordNet's fine taxonomy (dozens of species and dishes), because that region is densely populated with close neighbors.
@@ -418,9 +418,18 @@ Twelve emotions have PC1 from \emph{bored, jealous, angry} to \emph{proud, grate
 \item One global ``Results per list'' control, default 5, with options 1, 5, 10, 15, 30, 50; with 1 the rank number is hidden.
 \item Sense data loads in the background; Words mode stays usable, the mode button shows progress, and the page switches automatically only if the user has not interacted since asking.
 \item Clicking an example computes immediately.
-\item Styling follows coleeaston.net: light gray page, white cards with a soft shadow, dark header, Roboto, and one blue accent near \#3af, with washed-out blue bubbles.
+\item The look is that of a thin film, such as a soap bubble or oil on water, whose color comes from the thickness of its layers and the cosine of the viewing angle: the page's words are bubbles and its results are cosines. The page is dark by default, with a light mode (mother-of-pearl) that is remembered in the browser and is not part of a link. Panels are drawn as slices stacked over a slowly drifting film; its color at optical thickness $d$ is $\sin^2(2\pi d/\lambda)$ at three wavelengths $\lambda$, with $d$ a drifting noise. Controls use one accent; other hues belong to words (Section~\ref{sec:hues}) or to a figure's legend.
+\item Tools sit in a rail beside the page on wide screens and in a scrolling strip on narrow ones. On the Formula tab the formula spans the page, with the results and the map side by side below it. Long descriptions show their first lines, with a button for the rest.
+\item Motion marks a new answer (results arrive from the result point on the map, a ripple crosses the film) but is skipped while a slider is redrawing results continuously. With the browser's reduced-motion setting, nothing moves.
 \item Directions learned from text carry its associations, including stereotypes and names; the Axes card says so (clementine leans feminine largely because Clementine is a name).
 \end{itemize}
+
+\section{Word colors}\label{sec:hues}
+A word's color is its place in the space. Take 700 entries spread evenly over the vocabulary (over the 20{,}000 most common words, or over all the senses), with mean $m$ and top principal components $u_1,u_2,u_3$, along which the sample has standard deviations $\sigma_1,\sigma_2,\sigma_3$. An entry with unit vector $v$ gets the coordinates $z_k=(v-m)\cdot u_k/\sigma_k$, and its hue is the angle of $(z_1,z_2)$. Lightness and chroma (in OKLCH) are the same for every word, so no word looks more important than another. Dividing by $\sigma_k$ keeps the hues from bunching around the first component.
+
+Since the hue is a function of the vector, nearby vectors get nearby hues, except close to $m$ in that plane, where a small move can turn the angle a long way. Over 150 random entries, the median hue difference between an entry and its four nearest neighbors is 22$^\circ$ in GloVe, 15$^\circ$ in Numberbatch and 8$^\circ$ in the senses, against 88$^\circ$, 82$^\circ$ and 84$^\circ$ for random pairs. The converse fails: two dimensions out of 300 cannot separate everything, so unrelated words can share a color. The colors are a guide for the eye, not a measurement; no result uses them. The components' signs, and so where on the color wheel a region lands, are arbitrary but fixed.
+
+The field in the header plots words at $(z_1,z_2,z_3)$: about two hundred everyday words chosen by hand, and unnamed dots sampled evenly from the vocabulary. (Naming a random sample put surnames and grim news words in front of every visitor.) When the Formula tab has a result at $(x,y,z)$, the field turns by $\operatorname{atan2}(-x,z)$ about the vertical axis and then by $\operatorname{atan2}(y,\sqrt{x^2+z^2})$ about the horizontal one, which carries any point to the front. Both turns are needed: \textit{duck}\,+\,\textit{cow} lies almost on the vertical axis, where the first does nothing. The view then moves in as far as keeps the formula's words and the result's neighbors in sight, and names only those.
 
 \section{Known limitations}
 \begin{itemize}

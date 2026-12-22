@@ -54,6 +54,12 @@ Cole owns the project and has a mathematics background. What has worked well:
   ('word' = GloVe, 'nb' = Numberbatch, 'sense' = LMMS) for caches, remembered inputs (`VALS[SP.id]`), saved
   formulas and links. Examples are keyed by kind. Numberbatch and senses load on first use through `LAZY` /
   `loadSpace()`.
+- **Look** (write-up, "Interface decisions" and "Word colors"): dark by default, `data-theme="light"` on `<html>` for light;
+  every color token in `app.css` has both values through `light-dark()`, which takes colors only (numbers such as
+  `--bl` are set per theme). A word's hue comes from its vector (`js/hues.js`, set as `--h`), and nothing else may use
+  that color scale. Figures use `--acc`, `--word` and `--g0` to `--g5`, which were checked for color-blind separation in
+  both themes; captions name roles ("the shaded band"), not hues that change with the theme. `js/scene.js` is scenery:
+  results must never depend on it, it must stay still under reduced motion, and it must work without WebGL.
 - **Responsiveness**: long computations yield with `await tick()` and check a run token, so the page stays
   usable. Keep any new long loop under about 100 ms between yields.
 - **Bridge scores** are two families (write-up, "One family of scores"): two poles, u′(c) = c^(−α)(1 − c)^β,
@@ -64,6 +70,7 @@ Cole owns the project and has a mathematics background. What has worked well:
 
 ```
 python tests/smoke.py         # Playwright; --quick skips clicking every example (needs: pip install playwright, playwright install chromium)
+                              # --only=1,2 runs some parts; parts are independent, so run them side by side to save time
 ```
 
 For anything visual, also take a screenshot (desktop and a 390-pixel-wide phone) and look at it. Tests passing

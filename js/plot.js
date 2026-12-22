@@ -81,8 +81,8 @@ function qDraw(){
   if(showC)for(const c of cloud)g+=`<circle cx="${X(c.x)}" cy="${two?Y(c.y):H/2+((c.x*1e4)%1-0.5)*40}" r="2" fill="var(--mute)" fill-opacity=".35"><title>${esc(c.label)}</title></circle>`;
   if(front.length){ // the staircase: the edge of the region the front's words beat
     const [d1,d2]=qLast.dirs,pt=[];front.forEach((f,i)=>{if(i){const pr=front[i-1];pt.push([X(f.x),Y(pr.y)])}pt.push([X(f.x),Y(f.y)])});
-    g+=`<polyline points="${pt.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--g3)" stroke-width="2" stroke-dasharray="5 3"/>`;
-    for(const f of front)g+=`<circle cx="${X(f.x)}" cy="${Y(f.y)}" r="4.5" fill="var(--g3)" stroke="var(--card)" stroke-width="1.5"><title>${esc(f.label)} (Pareto front): ${f.x.toFixed(3)}, ${f.y.toFixed(3)}</title></circle>`}
+    g+=`<polyline points="${pt.map(p=>p.join(',')).join(' ')}" fill="none" stroke="var(--g2)" stroke-width="2" stroke-dasharray="5 3"/>`;
+    for(const f of front)g+=`<circle cx="${X(f.x)}" cy="${Y(f.y)}" r="4.5" fill="var(--g2)" stroke="var(--card)" stroke-width="1.5"><title>${esc(f.label)} (Pareto front): ${f.x.toFixed(3)}, ${f.y.toFixed(3)}</title></circle>`}
   const onFront=new Set(front.map(f=>f.label));
   const boxes=[...pts,...front].map(p=>[X(p.x)-5,Y(p.y)-5,X(p.x)+5,Y(p.y)+5]);
   const mine=new Set(pts.map(p=>p.label));
@@ -91,12 +91,12 @@ function qDraw(){
     const tries=two?[[8,4],[8,16],[-w-8,4],[-w-8,16],[-w/2,-10],[-w/2,22]]:[[-w/2,-14],[-w/2,26],[-w/2,-30],[-w/2,42],[-w/2,-46],[-w/2,58]];
     for(const [dx,dy] of tries){const bx=[cx+dx,cy+dy-11,cx+dx+w,cy+dy+3];if(bx[0]<0||bx[2]>W||bx[1]<0||bx[3]>H)continue;if(!boxes.some(o=>bx[0]<o[2]&&bx[2]>o[0]&&bx[1]<o[3]&&bx[3]>o[1])){best=bx;break}}
     if(best){boxes.push(best);g+=`<text x="${best[0]}" y="${best[3]-3}" style="font-size:12px">${esc(lab)}</text>`}
-    if(onFront.has(p.label))g+=`<circle cx="${cx}" cy="${cy}" r="8.5" fill="none" stroke="var(--g3)" stroke-width="2"><title>${esc(p.label)} is on the Pareto front</title></circle>`});
+    if(onFront.has(p.label))g+=`<circle cx="${cx}" cy="${cy}" r="8.5" fill="none" stroke="var(--g2)" stroke-width="2"><title>${esc(p.label)} is on the Pareto front</title></circle>`});
   for(const f of front){if(mine.has(f.label))continue;const cx=X(f.x),cy=Y(f.y),lab=short(f.label,18),w=lab.length*6.6+4;let best=null;
     for(const [dx,dy] of [[7,-6],[7,12],[-w-7,-6],[-w-7,12],[-w/2,-10],[-w/2,22]]){const bx=[cx+dx,cy+dy-11,cx+dx+w,cy+dy+3];if(bx[0]<0||bx[2]>W||bx[1]<0||bx[3]>H)continue;if(!boxes.some(o=>bx[0]<o[2]&&bx[2]>o[0]&&bx[1]<o[3]&&bx[3]>o[1])){best=bx;break}}
-    if(best){boxes.push(best);g+=`<text x="${best[0]}" y="${best[3]-3}" style="font-size:12px;fill:var(--g3)">${esc(lab)}</text>`}}
+    if(best){boxes.push(best);g+=`<text x="${best[0]}" y="${best[3]-3}" style="font-size:12px;fill:var(--g2)">${esc(lab)}</text>`}}
   s.innerHTML=g;
-  $('qcap').textContent=PLAIN?`${front.length?'Purple: the Pareto front.':''}${showB?' Bands: the mean ± 1σ over the 20,000 most common entries.':''}${showC?' Gray: 2,000 common entries.':''}`.trim():`${two?'Each word sits at (across, up), the values of the two formulas, each on its own scale.':'Each word sits at the value of the formula.'}${front.length?' Purple: the Pareto front, joined by the edge of the region its words beat.':''}${showB?' The blue band'+(two?'s show':' shows')+' where common words usually fall: the mean plus or minus one standard deviation over the 20,000 most common entries.':''}${showC?' Gray dots are a sample of 2,000 common entries; hover one to see which.':''}`;
+  $('qcap').textContent=PLAIN?`${front.length?'Violet: the Pareto front.':''}${showB?' Bands: the mean ± 1σ over the 20,000 most common entries.':''}${showC?' Gray: 2,000 common entries.':''}`.trim():`${two?'Each word sits at (across, up), the values of the two formulas, each on its own scale.':'Each word sits at the value of the formula.'}${front.length?' Violet: the Pareto front, joined by the edge of the region its words beat.':''}${showB?' The shaded band'+(two?'s show':' shows')+' where common words usually fall: the mean plus or minus one standard deviation over the 20,000 most common entries.':''}${showC?' Gray dots are a sample of 2,000 common entries; hover one to see which.':''}`;
 }
 
 // ---------- controls ----------

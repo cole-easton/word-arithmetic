@@ -53,7 +53,7 @@ function fillInputs(){
   F1.value=v.f1;F3.value=v.f3;F2.value=v.f2;[FPA.value,FPB.value]=v.pab;
   [,FQX.value,FQY.value,FQW.value]=v.plot;[FE.value,$('emat').value]=v.eigen;
   FG.value=v.g.w;gN=gWords().words.length;gDiv=new Set(v.g.d);gCustom=v.g.c;gDrawLine();
-  setAxes(v.ax);chips();setUsable(true);sweepKey='';
+  deepSpace();setAxes(v.ax);chips();setUsable(true);sweepKey='';
   run1();run3();run2();sweep();runAxes();runGroups();runPaths();runPlot();runEigen();sSetEx(v.solve);
 }
 function setMode(mode){

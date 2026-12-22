@@ -31,13 +31,13 @@ function eRender(){
   $('espec').querySelectorAll('.ebar').forEach(b=>b.addEventListener('click',()=>{const k=+b.dataset.k;
     if(k>=nShow){$('eshow').value=k<8?'8':'all';eRender();linkSoon()}
     const el=$('ec'+k);if(el){el.scrollIntoView({behavior:'smooth',block:'start'});el.classList.remove('flash');void el.offsetWidth;el.classList.add('flash')}}));
-  $('ecap').textContent=PLAIN?`Each bar is ${mode==='cov'?'a component\'s share of the total variation':'an eigenvalue\'s share of the total, which equals the number of words'}. Dark bars are shown below; click a bar to show its ${mode==='cov'?'component':'eigenvector'}.`:mode==='cov'?`Each bar is one component's share of the total variation among these ${items.length} words. A steep drop after the first few means a few axes describe the set well; a flat spectrum means no axis dominates. Darker bars are the components shown below; click any bar to see its component.`:
-    `Each bar is one eigenvalue of the cosine matrix as a share of the total (which equals the number of words). ${big>1?`The ${big} large ones, before the drop, suggest ${big} clusters.`:'One eigenvalue stands out: the words mostly share one theme.'} Darker bars are the eigenvectors shown below; click any bar to see its eigenvector.`;
+  $('ecap').textContent=PLAIN?`Each bar is ${mode==='cov'?'a component\'s share of the total variation':'an eigenvalue\'s share of the total, which equals the number of words'}. Solid bars are shown below; click a bar to show its ${mode==='cov'?'component':'eigenvector'}.`:mode==='cov'?`Each bar is one component's share of the total variation among these ${items.length} words. A steep drop after the first few means a few axes describe the set well; a flat spectrum means no axis dominates. Solid bars are the components shown below; click any bar to see its component.`:
+    `Each bar is one eigenvalue of the cosine matrix as a share of the total (which equals the number of words). ${big>1?`The ${big} large ones, before the drop, suggest ${big} clusters.`:'One eigenvalue stands out: the words mostly share one theme.'} Solid bars are the eigenvectors shown below; click any bar to see its eigenvector.`;
   // components
   const show=comps.slice(0,nShow),name=k=>mode==='cov'?`PC${k+1}`:`Eigenvector ${k+1}`;
   const plotBtn=mode==='cov'&&comps.length>=2?`<button type="button" class="chip" id="eplot">Plot every word by PC1 and PC2</button>`:'';
   $('eout').innerHTML=plotBtn+show.map((c,k)=>{
-    const near=(d)=>results(d,K,ex,lim).map(r=>`<span class="mtok${SP.kind==='sense'?' s':''}" title="${esc(SP.kind==='sense'?SP.gloss(r.lead):'')}">${esc(r.w)}</span>`).join(' ');
+    const near=(d)=>results(d,K,ex,lim).map(r=>`<span class="mtok${SP.kind==='sense'?' s':''}"${hueCss(hueAt(r.i))} title="${esc(SP.kind==='sense'?SP.gloss(r.lead):'')}">${esc(r.w)}</span>`).join(' ');
     const neg=Float32Array.from(c.dir,v=>-v);
     let body;
     if(mode==='cov'){const o=items.map((_,i)=>i).sort((a,b)=>c.scores[a]-c.scores[b]),lo=o.slice(0,3).map(i=>items[i].label),hi=o.slice(-3).reverse().map(i=>items[i].label);
