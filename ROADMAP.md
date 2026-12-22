@@ -136,8 +136,9 @@ Thresholds around 0.4–0.5 work; 0.7 is too high for GloVe, where most words ha
 
 ## Done (recent)
 
-- A map on Bridge's (α, β) square (`js/bridgemap.js`; write-up: "The map of the square"): lines where the listed words
-  or their order change, with the current list's region shaded. Every contender for the top K is found exactly first, so
+- A map on Bridge's (α, β) square (`js/bridgemap.js`; write-up: "The map of the square"): lines where the list
+  changes, bolder the higher the place that changes, with the current top word's region and the current list's part of it shaded,
+  and a label for each top word. Every contender for the top K is found exactly first, so
   the whole square needs only a few dozen words. Possible follow-ups: the same for the moving anchor, whose settings (ψ, κ) also
   fill a rectangle but whose control is an arc and a slider; and showing a region's words on hover.
 - Fixed: at large α (38 and up in tests) with β ≠ 0, words with a tiny positive cosine could head a two-pole list,

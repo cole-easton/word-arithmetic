@@ -234,12 +234,15 @@ def main():
             print("7. The map on Bridge's square")
             pg, errors = open_page(browser, DEMO, "#bridge?c=spider%2C+internet")
             done = "() => BM.map && BM.map.done && BM.key === BM.spec.key"
+            pg.wait_for_function("() => BM.map", timeout=60000)
+            size = pg.evaluate("[BM.map.G, $('bmap').width, $('bmap').height]")
+            check(size[0] == size[1] == size[2], f"the first drawing fills the whole square {size}")
             sample = """n => { // as many points as asked, a third of them near the right edge, where α is large
-              const m = BM.map, G = m.G, names = [...m.sets.keys()], bad = []; let r = 20261222;
+              const m = BM.map, G = m.G, names = m.lists.map(l => l.join()), bad = []; let r = 20261222;
               const rnd = k => (r = r * 16807 % 2147483647) % k;
               for (let t = 0; t < n; t++) { const i = t % 3 ? rnd(G) : G - 1 - rnd(30), j = rnd(G);
                 $('ba').value = SQ_INV((i + 0.5) / G); $('bb').value = SQ_INV((j + 0.5) / G); run3now();
-                if (BM.cur !== names[m.set[j * G + i]]) bad.push([$('ba').value, $('bb').value]) }
+                if (BM.cur !== names[m.order[j * G + i]]) bad.push([$('ba').value, $('bb').value]) }
               return bad }"""
             for mode, clues, k, prior in (("word", "spider, internet", 5, 0), ("word", "river, money, bank, tree", 10, 0),
                                           ("sense", "violin, arrow", 5, 40)):

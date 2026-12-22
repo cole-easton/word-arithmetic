@@ -162,7 +162,7 @@ function run3now(){
   scan(0,lim,(r,v)=>{const {key:sc,fit}=bScore(v,n,O);
     if(best.length<K||sc<ceil){best.push([r,sc,fit]);best.sort((a,b)=>a[1]-b[1]);if(best.length>K)best.pop();ceil=best[best.length-1][1]}
   });
-  bmSet({key:[SP.id,words.join(),K,centered,!!generic,lim].join('|'),space:SP.id,n,K,size:lim,scan},best.map(b=>b[0]));
+  bmSet({key:[SP.id,words.join(),K,centered,!!generic,lim].join('|'),space:SP.id,n,K,size:lim,scan,label:o=>SP.label(o)},best.map(b=>b[0]));
   $('r3').innerHTML=bHead(O)+best.map(([r,sc,fit],k)=>{const eq=bFit(O,sc,fit);
     const per=sense
       ?clues.map((c,ci)=>{const a=cb[ci].arg[r],no=SP.senses(c.w).indexOf(a)+1;return `<span class="win" title="${esc(SP.gloss(a))}">${esc(c.w.replace(/_/g,' '))} ${no} (${esc(short(SP.gloss(a),34))}) ${cb[ci].best[r].toFixed(2)}</span>`}).join(' ')
@@ -192,7 +192,7 @@ function senseBridge(clues,O,f,m){
     if(best.length<K||sc<ceil){best.push([keys[o],sc,Array.from(pick),fit,o]);best.sort((a,b)=>a[1]-b[1]);if(best.length>K)best.pop();ceil=best[best.length-1][1]}
   });
   const same=new Set();best=best.filter(([,,pk])=>{const k=pk.join();if(same.has(k))return false;same.add(k);return true}).slice(0,+$('k').value); // e.g. "banks" is its own WordNet entry with bank's senses
-  bmSet({key:[SP.id,words.join(),$('k').value,f,cmp,lam].join('|'),space:SP.id,n,K:+$('k').value,size:keys.length,scan},best.map(b=>b[4]));
+  bmSet({key:[SP.id,words.join(),$('k').value,f,cmp,lam].join('|'),space:SP.id,n,K:+$('k').value,size:keys.length,scan,label:o=>keys[o].replace(/_/g,' ')},best.map(b=>b[4]));
   const lab=(w,i)=>itemLabel(w,groupIn(w,i).ids);
   $('r3').innerHTML=bHead(O,'Word')+best.map(([L,sc,pk,fit],k)=>{const eq=bFit(O,sc,fit);
     const used=[...new Set(pk)];

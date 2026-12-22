@@ -1,4 +1,4 @@
-// The map on Bridge's two-pole square: where the list of the top K words changes as (α, β) moves.
+// The map on Bridge's two-pole square: where the list of the top K words changes as (α, β) moves, down to 10th place.
 // Every score's u is increasing, so a word that at least K others match or beat on every clue (cosines sorted) can never
 // be listed, whatever α and β are. That leaves a few dozen contenders out of the whole vocabulary. For those, u is
 // integrated between neighboring cosines at every point of a grid. The integrand c^(-α) (1 - c)^β is a product, so one
@@ -8,7 +8,8 @@
 // best is listed.
 const BM={run:0,key:null,spec:null,map:null,cur:null};
 const BM_G=300; // points per side in the first pass; the second pass doubles it along the boundaries
-const bmKey=ords=>[...ords].sort((a,b)=>a-b).join();
+const BM_DEPTH=10; // changes further down the list than this are not mapped
+const bmKey=ords=>ords.slice(0,BM_DEPTH).join();
 const bmWanted=()=>$('bmapon').checked&&$('bscore').value==='beta'&&!$('tab-bridge').hidden;
 function bmClear(){BM.run++;BM.key=BM.spec=BM.map=BM.cur=null;bmPaint()}
 function bmSet(spec,ords){ // called with every new list: marks its region, and draws the map again if the search changed
@@ -21,7 +22,7 @@ function bmStart(){
   bmPaint();
 }
 async function bmContenders(S,alive){
-  const {n,K,size}=S,own=new Float64Array(size*n),ord=new Int32Array(size);let M=0,t=performance.now();
+  const {n,size}=S,K=Math.min(S.K,BM_DEPTH),own=new Float64Array(size*n),ord=new Int32Array(size);let M=0,t=performance.now();
   const rest=async()=>{if(performance.now()-t>40){await tick();t=performance.now()}return alive()};
   const tops=[0,1,2].map(()=>[]),push=(L,s,m)=>{if(L.length<K||s>L[L.length-1][0]){let p=L.length;while(p>0&&s>L[p-1][0])p--;L.splice(p,0,[s,m]);if(L.length>K)L.pop()}};
   const w=new Float64Array(n),STEP=4096;
@@ -84,36 +85,60 @@ async function bmBuild(S,run){
   const alive=()=>run===BM.run&&bmWanted()&&SP.id===S.space,stop=()=>{if(run===BM.run)BM.key=null};
   await tick();if(!alive())return stop();
   const C=await bmContenders(S,alive);if(!C)return stop();
-  const R=bmRanker(C),sets=new Map(),orders=new Map(),id=(m,k)=>{let i=m.get(k);if(i===undefined)m.set(k,i=m.size);return i};
+  const R=bmRanker(C),orders=new Map(),lists=[];
   let G=BM_G,prev=null,t=performance.now();const t0=t;
   for(let pass=0;pass<2;pass++){
-    const set=new Int32Array(G*G),order=new Int32Array(G*G);let last=null,s=0,o=0;R.reset();
-    const edge=prev&&(S.K>5?prev.set:prev.order),g=G/2;
+    const order=new Int32Array(G*G);let last=null,o=0;R.reset();
+    const edge=prev&&prev.order,g=G/2;
     for(let j=0;j<G;j++){const b=SQ_INV((j+0.5)/G);
       for(let i=0;i<G;i++){const p=j*G+i;
         if(prev){const x=i>>1,y=j>>1,q=y*g+x;let flat=true; // inside a region of the first pass nothing needs computing
           for(let d=-1;d<2&&flat;d++)for(let c=-1;c<2;c++){const u=x+c,w=y+d;if(u>=0&&w>=0&&u<g&&w<g&&edge[w*g+u]!==edge[q]){flat=false;break}}
-          if(flat){set[p]=prev.set[q];order[p]=prev.order[q];continue}}
+          if(flat){order[p]=edge[q];continue}}
         const top=R.at(SQ_INV((i+0.5)/G),b);
-        if(top!==last){last=top;const ords=top.map(w=>C.ords[w]);s=id(sets,bmKey(ords));o=id(orders,ords.join())}
-        set[p]=s;order[p]=o;
+        if(top!==last){last=top;const ords=top.map(w=>C.ords[w]),k=ords.join();o=orders.get(k);if(o===undefined){orders.set(k,o=lists.length);lists.push(ords)}}
+        order[p]=o;
         if((i&31)===31&&performance.now()-t>40){await tick();if(!alive())return stop();t=performance.now()}}}
-    prev={G,K:S.K,set,order,sets,orders,done:pass===1};BM.map=prev;bmPaint();
-    if(pass===0){let e=0;for(let p=0;p<G*G-1;p++)if(set[p]!==set[p+1])e++;if((performance.now()-t0)*(1+20*e/(G*G))>6000){prev.done=true;return}G*=2}
+    prev={G,order,lists,done:pass===1};await tick();if(!alive())return stop();prev.rk=bmRanks(prev);BM.map=prev;bmPaint();if(pass===0){await tick();if(!alive())return stop();bmLabels(prev,S)}t=performance.now();
+    if(pass===0){let e=0;for(let p=0;p<G*G-1;p++)if(order[p]!==order[p+1])e++;if((performance.now()-t0)*Math.min(4,12*e/(G*G))>5000){prev.done=true;return}G*=2}
   }
 }
+// Each line's weight is the rank of the change it marks: the highest place where the lists on its two sides differ.
+function bmRanks(m){
+  const {G,order,lists}=m,seen=new Map(),rk=new Uint8Array(G*G);
+  const rank=(a,b)=>{const k=a<b?a*1e6+b:b*1e6+a;let r=seen.get(k);if(r===undefined){const x=lists[a],y=lists[b];r=0;while(r<x.length&&x[r]===y[r])r++;seen.set(k,++r)}return r};
+  const put=(p,r)=>{if(!rk[p]||r<rk[p])rk[p]=r};
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const p=j*G+i;
+    for(const q of [i+1<G?p+1:-1,j+1<G?p+G:-1])if(q>=0&&order[p]!==order[q]){const r=rank(order[p],order[q]);put(p,r);if(G>BM_G||r===1)put(q,r)}}
+  if(G>BM_G){const one=[];for(let p=0;p<G*G;p++)if(rk[p]===1)one.push(p);for(const p of one){const i=p%G;if(i)rk[p-1]=1;if(p>=G)rk[p-G]=1}} // the top word's lines are thicker
+  return rk;
+}
 function bmPaint(){
-  const cv=$('bmap'),m=BM.map,on=!!m&&bmWanted();cv.classList.toggle('on',on);if(!on)return;
-  const {G,set,order,K}=m,x=cv.getContext('2d',{willReadFrequently:true}),cs=getComputedStyle(cv);if(cv.width!==G)cv.width=cv.height=G;
-  const rgb=c=>{x.clearRect(0,0,1,1);x.fillStyle=c;x.fillRect(0,0,1,1);return x.getImageData(0,0,1,1).data},line=rgb(cs.color),faint=rgb(cs.borderTopColor),here=rgb(cs.outlineColor);
-  const cur=m.sets.has(BM.cur)?m.sets.get(BM.cur):-1,im=x.createImageData(G,G),D=im.data;
-  let e=0;for(let p=0;p<G*G;p++)if((p+1)%G&&set[p]!==set[p+1])e++;
-  const strong=Math.round(255*Math.max(0.3,Math.min(0.9,0.06*G*G/(e*G/BM_G||1)))); // a long list has many boundaries: draw them lighter
-  const diff=(S,p,i,j)=>(i+1<G&&S[p]!==S[p+1])||(j+1<G&&S[p]!==S[p+G])||(G>BM_G&&((i&&S[p]!==S[p-1])||(j&&S[p]!==S[p-G])));
-  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const p=j*G+i,q=((G-1-j)*G+i)*4;let c=null,a=255;
-    if(diff(set,p,i,j)){c=line;a=strong}else if(K<=5&&diff(order,p,i,j))c=faint;else if(set[p]===cur)c=here;
-    if(c){D[q]=c[0];D[q+1]=c[1];D[q+2]=c[2];D[q+3]=a}}
+  const cv=$('bmap'),m=BM.map,on=!!m&&bmWanted();cv.classList.toggle('on',on);$('bmaplab').hidden=!on;if(!on)return;
+  const {G,order,lists,rk}=m,x=cv.getContext('2d',{willReadFrequently:true}),cs=getComputedStyle(cv);if(cv.width!==G||cv.height!==G)cv.width=cv.height=G; // a new canvas is 300 × 150
+  const rgb=c=>{x.clearRect(0,0,1,1);x.fillStyle=c;x.fillRect(0,0,1,1);return x.getImageData(0,0,1,1).data};
+  const line=rgb(cs.color),tones=[rgb(cs.backgroundColor),rgb(cs.borderTopColor),rgb(cs.outlineColor)]; // plain, same top word, same list
+  const cur=BM.cur?BM.cur.split(','):[],tone=lists.map(l=>l.join()===BM.cur?2:String(l[0])===cur[0]?1:0);
+  const im=x.createImageData(G,G),D=im.data,alpha=r=>r===0?0:r===1?0.95:0.6/(r-1)**0.9;
+  const al=Array.from({length:BM_DEPTH+2},(_,r)=>alpha(r));
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const p=j*G+i,q=((G-1-j)*G+i)*4,c=tones[tone[order[p]]],a=al[rk[p]];
+    for(let h=0;h<3;h++)D[q+h]=c[h]+(line[h]-c[h])*a;D[q+3]=255}
   x.putImageData(im,0,0);
+}
+// A label for each top word, where a box around it fits inside the region with the most room, clear of the marked dots.
+function bmLabels(m,S){
+  const {G,order,lists}=m,box=$('bmaplab'),px=G/SQ_W,out=[];
+  for(const o of new Set(lists.map(l=>l[0]))){
+    const I=new Int32Array((G+1)*(G+1));
+    const dot=new Uint8Array(G*G);for(const [a,b] of SQ_MARKS){const x=SQ_G(a)*G,y=SQ_G(b)*G,r=6*px;for(let j=Math.max(0,y-r|0);j<Math.min(G,y+r);j++)for(let i=Math.max(0,x-r|0);i<Math.min(G,x+r);i++)dot[j*G+i]=1}
+    for(let j=0;j<G;j++){let row=0;for(let i=0;i<G;i++){const p=j*G+i;row+=lists[order[p]][0]===o&&!dot[p]?1:0;I[(j+1)*(G+1)+i+1]=I[j*(G+1)+i+1]+row}}
+    const text=S.label(o),W=(text.length*6.6+8)*px,H=17*px;let best=null;
+    for(let z=1;z<6;z*=1.12){const w=Math.ceil(W*z),h=Math.ceil(H*z);let hit=null;
+      for(let j=0;j+h<=G&&!hit;j+=2)for(let i=0;i+w<=G;i+=2)if(I[(j+h)*(G+1)+i+w]-I[j*(G+1)+i+w]-I[(j+h)*(G+1)+i]+I[j*(G+1)+i]===w*h){hit=[(i+w/2)/G,(j+h/2)/G];break}
+      if(!hit)break;best=hit}
+    if(best)out.push(`<span style="left:${(best[0]*100).toFixed(1)}%;top:${(100-best[1]*100).toFixed(1)}%">${esc(text)}</span>`);
+  }
+  box.innerHTML=out.join('');
 }
 
 // ---------- controls ----------

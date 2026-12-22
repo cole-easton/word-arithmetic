@@ -197,12 +197,12 @@
         <div class="chips" id="bex"></div>
         <label style="margin-top:16px;display:block">Score <select id="bscore"><option value="beta" selected>two poles (α, β)</option><option value="anchor">moving anchor</option></select></label>
         <div class="bfam" data-fam="beta"><div class="sqbox">
-          <div class="sqwrap"><canvas id="bmap" aria-hidden="true"></canvas><svg id="bsq" class="bsq" viewBox="0 0 326 326" role="slider" tabindex="0" aria-label="α and β: drag, or use the arrow keys"></svg></div>
+          <div class="sqwrap"><canvas id="bmap" aria-hidden="true"></canvas><div id="bmaplab" aria-hidden="true" hidden></div><svg id="bsq" class="bsq" viewBox="0 0 326 326" role="slider" tabindex="0" aria-label="α and β: drag, or use the arrow keys"></svg></div>
           <div class="sqnums"><label>α <input id="ba" value="0" inputmode="decimal" autocomplete="off"></label><label>β <input id="bb" value="1" inputmode="decimal" autocomplete="off"></label>
           <span class="note">α: weak-link penalty<br>β: strong-link discount<br>Type ∞ for no limit.</span>
           <div class="bpre" id="bpreB"></div></div></div>
           <div class="opts bmapl"><label><input type="checkbox" id="bmapon" checked> Show regions</label></div>
-          <p class="note" id="bmapnote"><span class="demo-only">The square is a map of the results. Move the dot within a region and the same words stay listed; cross a strong line and at least one word is replaced. A faint line, drawn for lists of up to 5, only changes their order. The shaded region is the one with the current words.</span><span class="plain-only">Strong lines: the listed words change. Faint lines (lists of up to 5): only their order changes. Shaded: the same words as the current setting.</span></p></div>
+          <p class="note" id="bmapnote"><span class="demo-only">The square is a map of the results. The boldest lines are where the top word changes, and the lower in the list a change is, the fainter its line. The light shading covers every setting with the same top word as now; the stronger shading is the part where the whole list stays the same, in the same order. For long lists, only changes in the first 10 places count.</span><span class="plain-only">Lines: the list changes; the higher the place that changes, the bolder the line. Light shading: same top word as the current setting. Stronger shading: same list in the same order. Only the first 10 places count.</span></p></div>
         <div class="bfam" data-fam="anchor" hidden><div class="sqbox">
           <svg id="barc" class="barc" width="230" height="214" role="slider" tabindex="0" aria-label="Anchor: drag, or use the arrow keys"></svg><input type="hidden" id="bpsi" value="135">
           <div class="sqnums"><label for="bk">Strength κ</label><div class="prange"><input type="range" id="bk" min="0" max="1" step="0.005" value="0.5"><span class="pval" id="bkv">2</span></div>
@@ -358,7 +358,7 @@
 
 </div></main>
 <dialog id="refdlg" aria-labelledby="refdlgh"><div class="dlghead"><h2 id="refdlgh">Formula reference</h2><button type="button" class="chip" id="refclose">Close</button></div><div id="refbody"></div></dialog>
-<footer><div class="wrap credits">Data: GloVe (public domain) · ConceptNet Numberbatch by Luminoso Technologies, Inc., adapted, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · LMMS-SP by Loureiro, Jorge &amp; Camacho-Collados · WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. <a href="#reference" class="tolic">Credits and licenses</a></div><div class="wrap">How it works: <a href="docs/word-arithmetic.pdf">algorithms and design decisions</a> (PDF, 24 pages) · <a href="index.html" class="demo-only">Plain version, without examples</a><a href="index.html?demo" class="plain-only">Demo with examples</a></div></footer>
+<footer><div class="wrap credits">Data: GloVe (public domain) · ConceptNet Numberbatch by Luminoso Technologies, Inc., adapted, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a> · LMMS-SP by Loureiro, Jorge &amp; Camacho-Collados · WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved. <a href="#reference" class="tolic">Credits and licenses</a></div><div class="wrap">How it works: <a href="docs/word-arithmetic.pdf">algorithms and design decisions</a> (PDF, 25 pages) · <a href="index.html" class="demo-only">Plain version, without examples</a><a href="index.html?demo" class="plain-only">Demo with examples</a></div></footer>
 </div>
 
 <script src="js/spaces.js"></script>
