@@ -1,22 +1,24 @@
 // The Formula tab, with the map and the result lists (other tabs use the lists too).
-// ---------- map: a plane that keeps the neighbor order ----------
+// ---------- map: a plane that keeps the order of closeness ----------
 // Points are unit vectors. Work in the span of (point - result), choose an orthonormal 2-frame P that makes the
 // projected distances from the result increase with rank (top ranks weighted most), with a little weight on spread.
-function orderPlane(X,resIdx,nb){
+// near: every other point, closest to the result first. Equally close points may come out in either order.
+function orderPlane(X,resIdx,near){
   const n=X.length,D=X[0].length,base=X[resIdx];
   const Y=X.map(x=>x.map((v,j)=>v-base[j]));
   const B=[];for(const y of Y){const v=Float64Array.from(y);for(const b of B){let d=0;for(let j=0;j<D;j++)d+=v[j]*b[j];for(let j=0;j<D;j++)v[j]-=d*b[j]}const l=norm(v);if(l>1e-6)B.push(v.map(x=>x/l))}
-  const k=B.length;if(k<2)return{C:Y.map(()=>[0,0]),kept:1,prefix:nb.length};
+  const k=B.length;if(k<2)return{C:Y.map(()=>[0,0]),kept:1,prefix:near.length};
   let C=Y.map(y=>B.map(b=>{let d=0;for(let j=0;j<D;j++)d+=y[j]*b[j];return d}));
   const sc=Math.sqrt(C.reduce((s,c)=>s+c.reduce((t,x)=>t+x*x,0),0)/n)||1;C=C.map(c=>c.map(x=>x/sc));
-  const pairs=[];for(let a=0;a<nb.length;a++)for(let b=a+1;b<nb.length;b++)pairs.push([nb[a],nb[b],1/(a+1)]);
+  const d2=Y.map(y=>y.reduce((s,v)=>s+v*v,0)),tied=(a,b)=>Math.abs(d2[a]-d2[b])<1e-5;
+  const pairs=[];for(let a=0;a<near.length;a++)for(let b=a+1;b<near.length;b++)if(!tied(near[a],near[b]))pairs.push([near[a],near[b],1/(a+1)]);
   const wsum=pairs.reduce((s,p)=>s+p[2],0)||1;
   const proj=(P,c)=>[c.reduce((s,x,j)=>s+x*P[j][0],0),c.reduce((s,x,j)=>s+x*P[j][1],0)];
   const orth=P=>{const a=P.map(r=>r[0]),b=P.map(r=>r[1]);let la=Math.hypot(...a);a.forEach((x,j)=>a[j]=x/la);let d=a.reduce((s,x,j)=>s+x*b[j],0);b.forEach((x,j)=>b[j]=x-d*a[j]);let lb=Math.hypot(...b)||1;return a.map((x,j)=>[x,b[j]/lb])};
   const mean=C[0].map((_,j)=>C.reduce((s,c)=>s+c[j],0)/n);
   const score=P=>{const q=C.map(c=>{const [x,y]=proj(P,c);return x*x+y*y});let ok=0;for(const [a,b,w] of pairs)if(q[a]<q[b])ok+=w;
-    let pre=0;for(let a=0;a<nb.length;a++){let good=true;for(let b=0;b<a;b++)if(q[nb[b]]>=q[nb[a]])good=false;if(!good)break;pre=a+1}
-    const sp=C.reduce((s,c)=>{const [x,y]=proj(P,c.map((v,j)=>v-mean[j]));return s+x*x+y*y},0)/n;return{ok:ok/wsum,pre,sp}};
+    let pre=0;for(let a=0;a<near.length;a++){let good=true;for(let b=0;b<a;b++)if(q[near[b]]>=q[near[a]]&&!tied(near[b],near[a]))good=false;if(!good)break;pre=a+1}
+    const sp=C.reduce((s,c)=>{const [x,y]=proj(P,c.map((v,j)=>v-mean[j]));return s+x*x+y*y},0)/n;return{ok:pairs.length?ok/wsum:1,pre,sp}};
   const starts=[];
   {const S=Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>C.reduce((s,c)=>s+(c[i]-mean[i])*(c[j]-mean[j]),0)));
    const pc=[];for(let t=0;t<2;t++){let v=Array.from({length:k},(_,i)=>Math.sin(i+1.3*t+1));for(let it=0;it<100;it++){let w=S.map(r=>r.reduce((s,x,j)=>s+x*v[j],0));for(const u of pc){const d=u.reduce((s,x,i)=>s+x*w[i],0);w=w.map((x,i)=>x-d*u[i])}const l=Math.hypot(...w)||1;v=w.map(x=>x/l)}pc.push(v)}
@@ -44,8 +46,10 @@ function draw(){
   const s=$('svg'),Wd=s.clientWidth,H=s.clientHeight;if(!lastPts.length||!Wd){s.innerHTML='';$('cap').textContent='';return}
   const X=lastPts.map(p=>{const v=new Float32Array(p.v);const l=norm(v)||1;return v.map(x=>x/l)});
   const resIdx=lastPts.findIndex(p=>p.kind==='res'),nb=lastPts.map((p,i)=>p.kind==='nb'?i:-1).filter(i=>i>=0);
-  const {C,kept,prefix}=orderPlane(X,resIdx,nb);
-  $('cap').textContent=nb.length>1?`This view keeps the true order of the top ${prefix} of ${nb.length} neighbors, and ${Math.round(kept*100)}% of the ranking (top-weighted). ${PLAIN?'Hue: the direction in the plane of the space\'s top two principal components.':'A word\'s color comes from its place in the space, so similar words usually look alike.'}`:'';
+  // rank every word on the map, the formula's own included, or one of them could look closer or farther than it is
+  const cos=X.map(x=>x.reduce((s,v,j)=>s+v*X[resIdx][j],0)),near=X.map((_,i)=>i).filter(i=>i!==resIdx).sort((a,b)=>cos[b]-cos[a]);
+  const {C,kept,prefix}=orderPlane(X,resIdx,near);
+  $('cap').textContent=nb.length>1?`${prefix===near.length?`All ${near.length} words here, the formula's own included, are in their true order of closeness to the result.`:`This view keeps the true order of the ${prefix} closest of ${near.length} words to the result, the formula's own included, and ${Math.floor(kept*100)}% of the ranking (top-weighted).`} ${PLAIN?'Hue: the direction in the plane of the space\'s top two principal components.':'A word\'s color comes from its place in the space, so similar words usually look alike.'}`:'';
   const xs=C.map(c=>c[0]),ys=C.map(c=>c[1]);
   const pad=Wd<520?26:36,x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
   const scale=Math.min((Wd-pad*2-80)/((x1-x0)||1),(H-pad*2)/((y1-y0)||1)),ox=(Wd-80-(x1-x0)*scale)/2,oy=(H-(y1-y0)*scale)/2;

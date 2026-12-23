@@ -17,6 +17,8 @@ What it checks:
   2. On the plain page, empty tools show no red errors and hide their result areas.
   3. On the demo, every example button in every tab runs without a red error (GloVe and Numberbatch; skipped
      with --quick).
+  map. The Formula map (run it with --only=map): the distances drawn from the result follow the cosines for every word shown, the
+     formula's own included.
   4. The Bridge score families agree with their closed forms (see the write-up, "One family of scores"):
      two poles at α = 0 is the power mean of distances, at β = 0 the power mean of cosines; the moving anchor at
      ψ = 45° and 135° is the same pair; the incomplete-beta table matches direct integration.
@@ -118,6 +120,31 @@ def main():
                             bad.append(f"example {k + 1}: {msg[:80]}")
                     check(not bad, f"{mode} {tab}: {n} examples without errors" + (f" ({bad})" if bad else ""))
             check(not errors, "no script errors while running examples")
+            pg.close()
+
+        if wants("map"):
+            print("map. The Formula map keeps the order of closeness")
+            pg, errors = open_page(browser, DEMO)
+            for mode, formulas in (("word", ["king - man + woman", "mean(cat, dog, horse)", "cat + dog"]),
+                                   ("nb", ["cat + pepper - tomato", "king - man + woman"])):
+                if mode != "word":
+                    switch(pg, mode)
+                for f in formulas:
+                    r = pg.evaluate("""f => {
+                        F1.value = f; run1();
+                        const unit = p => { const l = norm(p.v); return Array.from(p.v, x => x / l) };
+                        const ri = lastPts.findIndex(p => p.kind === 'res'), u = unit(lastPts[ri]);
+                        const dots = [...document.querySelectorAll('#svg g.dot')].map(g => g.querySelector('circle:last-of-type'));
+                        const at = i => [+dots[i].getAttribute('cx'), +dots[i].getAttribute('cy')], [x0, y0] = at(ri);
+                        const pts = lastPts.map((p, i) => ({w: p.label, cos: unit(p).reduce((s, x, j) => s + x * u[j], 0),
+                            px: Math.hypot(at(i)[0] - x0, at(i)[1] - y0)})).filter((_, i) => i !== ri);
+                        const bad = [];
+                        for (const a of pts) for (const b of pts) if (a.cos > b.cos + 1e-5 && a.px >= b.px) bad.push(a.w + '/' + b.w);
+                        return {n: pts.length, bad, cap: document.querySelector('#cap').textContent};
+                    }""", f)
+                    check(r["n"] > 8 and not r["bad"], f"{mode}: {f}: all {r['n']} words in order" + (f" (wrong: {r['bad'][:4]})" if r["bad"] else ""))
+                    check(r["cap"].startswith(f"All {r['n']} words"), f"{mode}: {f}: the caption says so")
+            check(not errors, "no script errors")
             pg.close()
 
         if wants("4"):
