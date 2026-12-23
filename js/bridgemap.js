@@ -7,13 +7,17 @@
 // A search is described by {fam, key, n, K, size, scan, label}: scan(lo, hi, fn) calls fn(o, v, pick) for each candidate numbered
 // lo ≤ o < hi, with its cosines v. pick lists the senses used (sense mode): of the words that use the same senses only the
 // best is listed.
-// What the two controls differ in: their elements, their side in pixels, the setting at a place (x, y from 0 to 1, y upward;
-// null outside the ring, with a little slack that the outline covers) and where the marked dots are.
-const BM_FAM={beta:{cv:'bmap',lab:'bmaplab',W:SQ_W,at:(x,y)=>[SQ_INV(x),SQ_INV(y)],dots:SQ_MARKS.map(([a,b])=>[SQ_G(a),SQ_G(b)])},
-  anchor:{cv:'amap',lab:'amaplab',W:AR_W,at:(x,y)=>{const s=arcAt(x,y,0.006);if(s&&s[1]===INF)s[1]=BK_OF(0.99);return s}, // the rim itself, κ = ∞, is too thin to draw
-    dots:AR_DOTS.map(([d,k])=>arcPos(d,k))}};
+// What the two controls differ in: their elements, their side in pixels, where the marked dots are, and the grid of settings the
+// scores are computed on. node gives the setting at a grid point; px gives a pixel's place on the grid, how many grid steps
+// one pixel is in each direction, and how much of the pixel is inside the control (false if none).
+const BM_FAM={beta:{cv:'bmap',lab:'bmaplab',W:SQ_W,dots:SQ_MARKS.map(([a,b])=>[SQ_G(a),SQ_G(b)]),NX:161,NY:161,node:(x,y)=>[SQ_INV(x),SQ_INV(y)],
+    px(i,j,G,P){P[0]=(i+0.5)/G*160;P[1]=(j+0.5)/G*160;P[2]=P[3]=160/G;P[4]=1;return true}},
+  anchor:{cv:'amap',lab:'amaplab',W:AR_W,dots:AR_DOTS.map(([d,k])=>arcPos(d,k)),NX:121,NY:151,node:(x,y)=>[45+90*x,BK_OF(y)], // x around the ring, y outward
+    px(i,j,G,P){const x=(i+0.5)/G-0.5,y=(j+0.5)/G-0.5,r=2*Math.hypot(x,y),a=Math.atan2(x,y)*180/Math.PI,out=Math.max(r-1,AR_0-r,r*(Math.abs(a)-AR_DEG)*Math.PI/180)*G/2; // pixels outside the ring's edge
+      if(out>=0.5)return false;P[4]=Math.min(1,0.5-out);
+      P[0]=(Math.max(-AR_DEG,Math.min(AR_DEG,a))+AR_DEG)/(2*AR_DEG)*120;P[1]=Math.max(0,Math.min(1,(r-AR_0)/(1-AR_0)))*150;
+      P[2]=120*(180/Math.PI)/(r*G/2)/(2*AR_DEG);P[3]=150*2/(G*(1-AR_0));return true}}};
 const BM={run:0,key:null,spec:null,map:null,cur:null};
-const BM_G=300; // points per side in the first pass; the second pass doubles it along the boundaries
 const BM_DEPTH=10; // changes further down the list than this are not mapped
 const bmKey=ords=>ords.slice(0,BM_DEPTH).join();
 const bmWanted=()=>$('bmapon').checked&&!!BM.spec&&BM.spec.fam===$('bscore').value&&!$('tab-bridge').hidden;
@@ -54,8 +58,8 @@ async function bmContenders(S,alive){
   const at=new Map(),twins=[];keep.forEach((k,i)=>{if(at.has(k.g))at.get(k.g).push(i);else at.set(k.g,[i])});for(const a of at.values())if(a.length>1)twins.push(a);
   return{n,K:Math.min(K,at.size),ords:keep.map(k=>ord[k.m]),v:keep.map(k=>Array.from(own.subarray(k.m*n,k.m*n+n))),twins};
 }
-function bmRanker(C,fam){ // at(a, b) → the contenders listed at (α, β) or (ψ in degrees, κ), best first (the same array while nothing changes)
-  const {n,K,v,twins}=C,M=v.length,pos=fam==='beta'?x=>Math.max(0,x):x=>x;
+function bmScorer(C,fam){ // at(a, b, V, o) puts every contender's score at (α, β) or (ψ in degrees, κ) into V, from place o on
+  const {n,v}=C,M=v.length,pos=fam==='beta'?x=>Math.max(0,x):x=>x;
   const val=[...new Set(v.flatMap(x=>x.map(pos)))].sort((a,b)=>a-b),m=val.length,ix=new Int32Array(M*n),where=new Map(val.map((x,i)=>[x,i]));
   v.forEach((x,i)=>x.forEach((c,q)=>{ix[i*n+q]=where.get(pos(c))}));
   // Gauss nodes in each gap between neighboring cosines, in steps that shrink toward 0 and 1
@@ -69,73 +73,84 @@ function bmRanker(C,fam){ // at(a, b) → the contenders listed at (α, β) or (
   const tabA=new Map(),tabB=new Map();
   const col=a=>{let t=tabA.get(a);if(!t){t=new Float64Array(Q);for(let q=0;q<Q;q++)t[q]=Math.exp(-a*lc[q])*W[q];tabA.set(a,t)}return t};
   const line=b=>{let t=tabB.get(b);if(!t){tabB.clear();t=new Float64Array(Q);for(let q=0;q<Q;q++)t[q]=Math.exp(b*l1[q]);tabB.set(b,t)}return t};
-  const U=new Float64Array(m),sc=new Float64Array(M),inTop=new Uint8Array(M);let top=[];
-  const before=(x,y)=>sc[x]>sc[y]||(sc[x]===sc[y]&&x<y);
-  return{Q,M,reset:()=>tabA.clear(),at(a,b){
-    if(a===INF||b===INF)for(let w=0;w<M;w++)sc[w]=v[w][0]; // the weakest link alone
+  const U=new Float64Array(m),logs=new Map();
+  return{M,at(a,b,V,o){
+    if(a===INF||b===INF)for(let w=0;w<M;w++)V[o+w]=pos(v[w][0]); // the weakest link alone
     else{
       if(fam==='anchor'){ // u′(c) = X^(k - 1) with X = 1 + (2c - 1) cot ψ, written so that it stays exact as t passes through ±∞
         const cot=a===45?1:a===135?-1:a===90?0:1/Math.tan(a*Math.PI/180),e=cot-b/2;
-        for(let c=0;c<m;c++){const y=2*val[c]-1;if(Math.abs(b)<1e-12){U[c]=val[c];continue}
-          const l=Math.abs(cot)<1e-9?y:y*cot<=-1?-INF:Math.log1p(y*cot)/cot;U[c]=Math.abs(e)<1e-12?l/2:Math.expm1(e*l)/(2*e)}
+        let L=logs.get(a);if(!L)logs.set(a,L=Float64Array.from(val,c=>{const y=2*c-1;return Math.abs(cot)<1e-9?y:y*cot<=-1?-INF:Math.log1p(y*cot)/cot}));
+        for(let c=0;c<m;c++){const l=L[c];if(Math.abs(b)<1e-12){U[c]=val[c];continue}
+          U[c]=Math.abs(e)<1e-12?l/2:Math.expm1(e*l)/(2*e)}
       }else{
       const A=col(a),B=line(b);U[m-1]=0;
       for(let c=m-2;c>=0;c--){let s=0;for(let k=c?end[c-1]:0;k<end[c];k++)s+=A[k]*B[k];U[c]=U[c+1]-s}
       if(zero&&m>1)U[0]=a>=1?-INF:U[0]-2**(b-a)*e0**(1-a)/(1-a); // from 0 to e0, where (1 - c)^β is 1
       }
-      for(let w=0;w<M;w++){let s=0;for(let q=w*n;q<w*n+n;q++)s+=U[ix[q]];sc[w]=s}
-    }
-    for(const t of twins){let g=t[0];for(const w of t)if(before(w,g))g=w;for(const w of t)if(w!==g)sc[w]=NaN}
-    let same=top.length===K;for(let i=0;same&&i<K;i++)if(Number.isNaN(sc[top[i]])||(i&&!before(top[i-1],top[i])))same=false;
-    if(same){const last=top[K-1];for(let w=0;w<M;w++)if(!inTop[w]&&before(w,last)){same=false;break}}
-    if(!same){inTop.fill(0);top=[];
-      for(let w=0;w<M;w++){if(Number.isNaN(sc[w])||(top.length===K&&!before(w,top[K-1])))continue;let p=top.length;while(p>0&&before(w,top[p-1]))p--;top.splice(p,0,w);if(top.length>K)top.pop()}
-      for(const w of top)inTop[w]=1}
-    return top}};
+      // back to the cosine scale, along straight lines between the contenders' own cosines: the same order as the averages of u
+      // exactly, and values that change smoothly from one setting to the next, however fast u grows
+      for(let w=0;w<M;w++){let s=0;for(let q=w*n;q<w*n+n;q++)s+=U[ix[q]];s/=n;
+        if(s===-INF){V[o+w]=val[ix[w*n]];continue}
+        let lo=0,hi=m-1;while(hi-lo>1){const c=(lo+hi)>>1;if(U[c]<=s)lo=c;else hi=c}
+        const d=U[hi]-U[lo];V[o+w]=hi===lo||U[lo]===-INF?val[hi]:val[lo]+(d>0?Math.min(1,(s-U[lo])/d):0)*(val[hi]-val[lo])}
+    }}};
 }
+// The map: the scores are computed on a grid of settings, and between grid points interpolated. Where two words next to each
+// other in the list have scores f apart, their boundary is about f / |slope of f| pixels away, which gives every line its true
+// place and width within a pixel. (Hard-edged pixels made the near-parallel lines of the ring shimmer.)
+const BM_LINE=r=>r===1?[1.7,0.95]:[1,0.55/(r-1)**1.3]; // width and strength of a line, by the highest place in the list that changes there
 async function bmBuild(S,run){
   const alive=()=>run===BM.run&&bmWanted()&&SP.id===S.space,stop=()=>{if(run===BM.run)BM.key=null};
   await tick();if(!alive())return stop();
   const C=await bmContenders(S,alive);if(!C)return stop();
-  const F=BM_FAM[S.fam],R=bmRanker(C,S.fam),orders=new Map(),lists=[];
-  let G=BM_G,prev=null,t=performance.now();const t0=t;
-  for(let pass=0;pass<2;pass++){
-    const order=new Int32Array(G*G);let last=null,o=0;R.reset();
-    const edge=prev&&prev.order,g=G/2;
-    for(let j=0;j<G;j++){
-      for(let i=0;i<G;i++){const p=j*G+i;
-        if(prev){const x=i>>1,y=j>>1,q=y*g+x;let flat=true; // inside a region of the first pass nothing needs computing
-          for(let d=-1;d<2&&flat;d++)for(let c=-1;c<2;c++){const u=x+c,w=y+d;if(u>=0&&w>=0&&u<g&&w<g&&edge[w*g+u]!==edge[q]){flat=false;break}}
-          if(flat){order[p]=edge[q];continue}}
-        const s=F.at((i+0.5)/G,(j+0.5)/G),top=s?R.at(s[0],s[1]):[];
-        if(top!==last){last=top;const ords=top.map(w=>C.ords[w]),k=ords.join();o=orders.get(k);if(o===undefined){orders.set(k,o=lists.length);lists.push(ords)}}
-        order[p]=o;
-        if((i&31)===31&&performance.now()-t>40){await tick();if(!alive())return stop();t=performance.now()}}}
-    prev={fam:S.fam,G,order,lists,done:pass===1};await tick();if(!alive())return stop();prev.rk=bmRanks(prev);BM.map=prev;bmPaint();if(pass===0){await tick();if(!alive())return stop();await bmLabels(prev,S,alive);if(!alive())return stop()}t=performance.now();
-    if(pass===0){let e=0;for(let p=0;p<G*G-1;p++)if(order[p]!==order[p+1])e++;if((performance.now()-t0)*Math.min(4,12*e/(G*G))>5000){prev.done=true;return}G*=2}
-  }
-}
-// Each line's weight is the rank of the change it marks: the highest place where the lists on its two sides differ.
-function bmRanks(m){
-  const {G,order,lists}=m,seen=new Map(),rk=new Uint8Array(G*G);
-  const rank=(a,b)=>{const k=a<b?a*1e6+b:b*1e6+a;let r=seen.get(k);if(r===undefined){const x=lists[a],y=lists[b];r=0;if(!x.length||!y.length){seen.set(k,0);return 0}while(r<x.length&&x[r]===y[r])r++;seen.set(k,++r)}return r};
-  const put=(p,r)=>{if(!rk[p]||r<rk[p])rk[p]=r};
-  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const p=j*G+i;
-    for(const q of [i+1<G?p+1:-1,j+1<G?p+G:-1])if(q>=0&&order[p]!==order[q]){const r=rank(order[p],order[q]);if(!r)continue;put(p,r);if(G>BM_G||r===1)put(q,r)}}
-  if(G>BM_G){const one=[];for(let p=0;p<G*G;p++)if(rk[p]===1)one.push(p);for(const p of one){const i=p%G;if(i)rk[p-1]=1;if(p>=G)rk[p-G]=1}} // the top word's lines are thicker
-  return rk;
+  const F=BM_FAM[S.fam],R=bmScorer(C,S.fam),{M}=R,{NX,NY}=F,V=new Float32Array(NX*NY*M);let t=performance.now();
+  const rest=async()=>{if(performance.now()-t>40){await tick();t=performance.now()}return alive()};
+  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){R.at(...F.node(i/(NX-1),j/(NY-1)),V,(j*NX+i)*M);if((i&15)===15&&!await rest())return stop()}
+  const {K,twins}=C,G=F.W*(devicePixelRatio>2?3:2),z=G/F.W,order=new Int32Array(G*G),ink=new Uint8Array(G*G),cover=new Uint8Array(G*G),lists=[[]],ids=new Map([['',0]]);
+  const sc=new Float64Array(M),inTop=new Uint8Array(M),KK=Math.min(K+1,M-twins.reduce((a,g)=>a+g.length-1,0)),P=[0,0,0,0,0];let top=[],o=0,was=-1;
+  const before=(x,y)=>sc[x]>sc[y]||(sc[x]===sc[y]&&x<y),pen=Array.from({length:KK},(_,r)=>BM_LINE(r+1));
+  // Inside a cell a score stays between its values at the corners, so a word is needed there only if its largest is at least
+  // the smallest of KK others (counting one word for each group that shares its senses).
+  const cells=new Array((NX-1)*(NY-1)),spare=new Uint8Array(M),low=new Float64Array(KK),high=new Float64Array(M);for(const g of twins)for(const w of g.slice(1))spare[w]=1;
+  const needed=(q,a,b,c,d)=>{low.fill(-INF);
+    for(let w=0;w<M;w++){const A=V[a+w],B=V[b+w],E=V[c+w],H=V[d+w];high[w]=Math.max(A,B,E,H);if(spare[w])continue;
+      const x=Math.min(A,B,E,H);if(x>low[KK-1]){let p=KK-1;while(p>0&&low[p-1]<x){low[p]=low[p-1];p--}low[p]=x}}
+    const L=[];for(let w=0;w<M;w++)if(high[w]>=low[KK-1])L.push(w);return cells[q]=L};
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++){
+    if((i&63)===63&&!await rest())return stop();
+    if(!F.px(i,j,G,P))continue;
+    const cx=Math.min(NX-2,P[0]|0),cy=Math.min(NY-2,P[1]|0),x=P[0]-cx,y=P[1]-cy,a=(cy*NX+cx)*M,b=a+M,c=a+NX*M,d=c+M,cell=cy*(NX-1)+cx,near=cells[cell]||needed(cell,a,b,c,d),Z=near.length;if(cell!==was){sc.fill(-INF);was=cell}
+    for(let n=0;n<Z;n++){const w=near[n],p=V[a+w]+(V[b+w]-V[a+w])*x,q=V[c+w]+(V[d+w]-V[c+w])*x;sc[w]=p+(q-p)*y}
+    for(const g of twins){let h=g[0];for(const w of g)if(before(w,h))h=w;for(const w of g)if(w!==h)sc[w]=-INF}
+    let same=top.length===KK;for(let r=0;same&&r<KK;r++)if(sc[top[r]]===-INF||(r&&!before(top[r-1],top[r])))same=false;
+    if(same){const last=top[KK-1];for(let n=0;n<Z;n++){const w=near[n];if(!inTop[w]&&before(w,last)){same=false;break}}}
+    if(!same){inTop.fill(0);top=[];
+      for(const w of near){if(sc[w]===-INF||(top.length===KK&&!before(w,top[KK-1])))continue;let p=top.length;while(p>0&&before(w,top[p-1]))p--;top.splice(p,0,w);if(top.length>KK)top.pop()}
+      for(const w of top)inTop[w]=1;
+      const l=top.slice(0,K).map(w=>C.ords[w]),k=l.join();o=ids.get(k);if(o===undefined){ids.set(k,o=lists.length);lists.push(l)}}
+    let best=0;const far=Math.min((NY-1-P[1])/P[3],S.fam==='beta'?(NX-1-P[0])/P[2]:INF)/z,fade=Math.max(0,Math.min(1,(far-1)/1.5)); // near ∞, where words with equal weakest links tie, lines fade out
+    for(let r=0;r+1<KK&&fade;r++){const u=top[r],w=top[r+1],[wide,str]=pen[r];if(str<=best)break;
+      const A=V[a+u]-V[a+w],B=V[b+u]-V[b+w],E=V[c+u]-V[c+w],H=V[d+u]-V[d+w],gx=((B-A)*(1-y)+(H-E)*y)*P[2],gy=((E-A)*(1-x)+(H-B)*x)*P[3],g=Math.hypot(gx,gy);
+      if(g>0){const v=str*Math.min(1,wide*z/2+0.5-(sc[u]-sc[w])/g);if(v>best)best=v}}
+    const p=j*G+i;order[p]=o;cover[p]=Math.round(P[4]*255);ink[p]=Math.round(best*fade*255)}
+  BM.map={fam:S.fam,G,order,lists,ink,cover,done:false};bmPaint();await tick();if(!alive())return stop();
+  const g=F.W,sub=new Int32Array(g*g);for(let j=0;j<g;j++)for(let i=0;i<g;i++)sub[j*g+i]=order[(j*z+(z>>1))*G+i*z+(z>>1)];
+  const m=BM.map;await bmLabels({fam:S.fam,G:g,order:sub,lists},S,alive);if(!alive())return stop();m.done=true;
 }
 function bmPaint(){
   const m=BM.map,on=!!m&&bmWanted();for(const [f,F] of Object.entries(BM_FAM)){const y=on&&m.fam===f;$(F.cv).classList.toggle('on',y);$(F.lab).hidden=!y}if(!on)return;
   const cv=$(BM_FAM[m.fam].cv);
-  const {G,order,lists,rk}=m,x=cv.getContext('2d',{willReadFrequently:true}),cs=getComputedStyle(cv);if(cv.width!==G||cv.height!==G)cv.width=cv.height=G; // a new canvas is 300 × 150
+  const {G,order,lists,ink,cover}=m,x=cv.getContext('2d',{willReadFrequently:true}),cs=getComputedStyle(cv);if(cv.width!==G||cv.height!==G)cv.width=cv.height=G; // a new canvas is 300 × 150
   const rgb=c=>{x.clearRect(0,0,1,1);x.fillStyle=c;x.fillRect(0,0,1,1);return x.getImageData(0,0,1,1).data};
   const line=rgb(cs.color),tones=[rgb(cs.columnRuleColor),rgb(cs.borderTopColor),rgb(cs.outlineColor)]; // plain, same top word, same list
-  const cur=BM.cur?BM.cur.split(','):[],tone=lists.map(l=>l.join()===BM.cur?2:String(l[0])===cur[0]?1:0);
-  const im=x.createImageData(G,G),D=im.data,alpha=r=>r===0?0:r===1?0.95:0.6/(r-1)**0.9;
-  const al=Array.from({length:BM_DEPTH+2},(_,r)=>alpha(r));
-  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const p=j*G+i,q=((G-1-j)*G+i)*4,c=tones[tone[order[p]]],a=al[rk[p]];if(!lists[order[p]].length)continue;
-    for(let h=0;h<3;h++)D[q+h]=c[h]+(line[h]-c[h])*a;D[q+3]=255}
+  const cur=BM.cur?BM.cur.split(','):[],tone=lists.map(l=>!l.length?-1:l.join()===BM.cur?2:String(l[0])===cur[0]?1:0);
+  const im=x.createImageData(G,G),D=im.data,mix=[0,0,0];
+  for(let j=0;j<G;j++)for(let i=0;i<G;i++){const p=j*G+i,q=((G-1-j)*G+i)*4,k=tone[order[p]],a=ink[p]/255;if(k<0)continue;
+    let c=tones[k];
+    if(i&&j&&i<G-1&&j<G-1&&(tone[order[p-1]]!==k||tone[order[p+1]]!==k||tone[order[p-G]]!==k||tone[order[p+G]]!==k)){ // soften the edge of the shading
+      let s=0;mix[0]=mix[1]=mix[2]=0;for(let v=-G;v<=G;v+=G)for(let u=-1;u<2;u++){const e=tones[tone[order[p+u+v]]];if(e){s++;for(let h=0;h<3;h++)mix[h]+=e[h]}}
+      for(let h=0;h<3;h++)mix[h]/=s;c=mix}
+    for(let h=0;h<3;h++)D[q+h]=c[h]+(line[h]-c[h])*a;D[q+3]=cover[p]}
   x.putImageData(im,0,0);
 }
 // A label for each top word, where a box around it fits inside the region with the most room, clear of the marked dots.

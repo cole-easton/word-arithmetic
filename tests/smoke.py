@@ -236,7 +236,7 @@ def main():
             pg.close()
 
         if wants("7"):
-            print("7. The map on Bridge's square")
+            print("7. The maps on Bridge's square and ring")
             pg, errors = open_page(browser, DEMO, "#bridge?c=spider%2C+internet")
             done = "() => BM.map && BM.map.done && BM.key === BM.spec.key"
             pg.wait_for_function("() => BM.map", timeout=60000)
@@ -280,6 +280,10 @@ def main():
                 check(not bad, f"{mode}: {clues}, top {k}: the map agrees with the list at 24 points" + (f" (not at {bad[:3]})" if bad else ""))
                 pg.evaluate("$('bscore').value = 'anchor'; run3now()")
                 pg.wait_for_function(done + " && BM.map.fam === 'anchor'", timeout=60000)
+                spill = pg.evaluate("""() => { const G = BM.map.G, D = $('amap').getContext('2d').getImageData(0, 0, G, G).data; let n = 0;
+                  for (let j = 0; j < G; j++) for (let i = 0; i < G; i++) if (D[(j * G + i) * 4 + 3] && !arcAt((i + 0.5) / G, 1 - (j + 0.5) / G, 1.01 / G)) n++;
+                  return n }""")
+                check(spill == 0, f"{mode}: {clues}: nothing is drawn outside the ring or in its hole" + (f" ({spill} pixels)" if spill else ""))
                 bad = pg.evaluate(ring, 24)
                 check(not bad, f"{mode}: {clues}, top {k}: so does the map on the ring" + (f" (not at {bad[:3]})" if bad else ""))
                 pg.evaluate("$('bscore').value = 'beta'")

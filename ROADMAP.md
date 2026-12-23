@@ -141,7 +141,9 @@ Thresholds around 0.4–0.5 work; 0.7 is too high for GloVe, where most words ha
   and a label for each top word (with a pointer when its region is too thin to hold one). Every contender for the top K is found exactly first, so
   the whole square needs only a few dozen words. Possible follow-up: showing a region's words on hover.
 - The moving anchor's arc and strength slider became one ring: the angle is the anchor t, the distance from the center the
-  strength κ. It has the same map, dots for the named settings, and typed t and κ.
+  strength κ. It has the same map, dots for the named settings, and typed t and κ. A boundary can end on the hole or a flat
+  end, never on the rim (write-up: "The ring of anchors").
+- The maps' lines are drawn smoothly from interpolated scores; hard-edged pixels made the ring's near-parallel lines shimmer.
 - Fixed: with every cosine on the wrong side of the anchor (possible in word senses with t near 0), the anchor score was
   not a number, and wrong words could fill the list.
 - Fixed: at large α (38 and up in tests) with β ≠ 0, words with a tiny positive cosine could head a two-pole list,
