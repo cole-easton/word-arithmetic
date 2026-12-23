@@ -24,8 +24,8 @@ What it checks:
   5. Links round-trip: a Bridge link reopens with the same settings, an old-style link migrates, and an old
      demo.html link leads to the demo with its settings.
   6. Words with similar vectors get similar colors, the field in the header turns to face each result, light mode is remembered, and nothing overflows a phone screen.
-  7. The map on Bridge's square: at sampled points, its region is the list the page computes there; it can be turned off, and
-     a link remembers that. Clicking a dot on the square picks that dot.
+  7. The maps on Bridge's square and ring: at sampled points, the region is the list the page computes there; it can be turned off, and
+     a link remembers that. Clicking a dot on either control picks that dot, and typed anchors work.
 """
 import math, os, pathlib, random, sys
 from playwright.sync_api import sync_playwright
@@ -163,6 +163,11 @@ def main():
             check(res["anc135"] < 1e-9, f"anchor at ψ = 135° equals the distance family (max error {res['anc135']:.1e})")
             check(res["anc45"] < 1e-9, f"anchor at ψ = 45° equals the cosine family (max error {res['anc45']:.1e})")
             check(res["table"] < 1e-5, f"interior table matches integration (max error {res['table']:.1e})")
+            wrong = pg.evaluate("""() => { const bad = []; // cosines all beyond the anchor count as being at it
+              for (const deg of [45, 46.9, 60]) for (const kap of [-0.5, 1, 1.5, 3]) { const psi = deg * Math.PI / 180, t = (1 - Math.tan(psi)) / 2;
+                const M = anchorFit(Float64Array.of(t - 0.2, t - 0.1), 2, {psi, kap}); if (!(Math.abs(M - t) < 1e-9)) bad.push([deg, kap, M]) }
+              return bad }""")
+            check(not wrong, "cosines all beyond the anchor score as the anchor itself" + (f" ({wrong})" if wrong else ""))
             falls = pg.evaluate("""() => { const bad = [];
               for (const a of [0.5, 1, 1.7, 20, 40, 49.9, 88.5, 118.5, 198]) for (const b of [-0.4, 0.92, 7]) {
                 const U = betaU(a, b); let last = -Infinity;
@@ -237,12 +242,25 @@ def main():
             pg.wait_for_function("() => BM.map", timeout=60000)
             size = pg.evaluate("[BM.map.G, $('bmap').width, $('bmap').height]")
             check(size[0] == size[1] == size[2], f"the first drawing fills the whole square {size}")
+            pg.wait_for_function(done, timeout=60000)
+            tips = pg.evaluate("""() => { const m = BM.map, G = m.G, at = (x, y) => SP.label(m.lists[m.order[Math.min(G - 1, (1 - y) * G | 0) * G + Math.min(G - 1, x * G | 0)]][0]);
+              const spans = [...document.querySelectorAll('#bmaplab span')], ends = [...document.querySelectorAll('#bmaplab circle')];
+              const out = spans.filter(s => s.className), own = spans.filter(s => !s.className);
+              return {out: out.map((s, k) => [s.textContent, at(ends[k].getAttribute('cx') / SQ_W, ends[k].getAttribute('cy') / SQ_W)]),
+                      own: own.map(s => [s.textContent, at(parseFloat(s.style.left) / 100, parseFloat(s.style.top) / 100)])} }""")
+            check(tips["out"] and tips["own"] and all(a == b for a, b in tips["out"] + tips["own"]), f"each label sits in, or points to, its own word's region {tips}")
             sample = """n => { // as many points as asked, a third of them near the right edge, where α is large
               const m = BM.map, G = m.G, names = m.lists.map(l => l.join()), bad = []; let r = 20261222;
               const rnd = k => (r = r * 16807 % 2147483647) % k;
               for (let t = 0; t < n; t++) { const i = t % 3 ? rnd(G) : G - 1 - rnd(30), j = rnd(G);
                 $('ba').value = SQ_INV((i + 0.5) / G); $('bb').value = SQ_INV((j + 0.5) / G); run3now();
                 if (BM.cur !== names[m.order[j * G + i]]) bad.push([$('ba').value, $('bb').value]) }
+              return bad }"""
+            ring = """n => { const m = BM.map, G = m.G, names = m.lists.map(l => l.join()), bad = []; let r = 20261222, seen = 0;
+              const rnd = k => (r = r * 16807 % 2147483647) % k;
+              while (seen < n) { const i = rnd(G), j = rnd(G), s = arcAt((i + 0.5) / G, (j + 0.5) / G, 0); if (!s || s[1] === INF) continue; seen++;
+                $('bpsi').value = s[0]; $('bk').value = BK_INV(s[1]); run3now();
+                if (BM.cur !== names[m.order[j * G + i]]) bad.push(s) }
               return bad }"""
             for mode, clues, k, prior in (("word", "spider, internet", 5, 0), ("word", "river, money, bank, tree", 10, 0),
                                           ("sense", "violin, arrow", 5, 40)):
@@ -252,6 +270,11 @@ def main():
                 pg.wait_for_function(done, timeout=60000)
                 bad = pg.evaluate(sample, 24)
                 check(not bad, f"{mode}: {clues}, top {k}: the map agrees with the list at 24 points" + (f" (not at {bad[:3]})" if bad else ""))
+                pg.evaluate("$('bscore').value = 'anchor'; run3now()")
+                pg.wait_for_function(done + " && BM.map.fam === 'anchor'", timeout=60000)
+                bad = pg.evaluate(ring, 24)
+                check(not bad, f"{mode}: {clues}, top {k}: so does the map on the ring" + (f" (not at {bad[:3]})" if bad else ""))
+                pg.evaluate("$('bscore').value = 'beta'")
             pg.close()
             pg, errors2 = open_page(browser, DEMO, "#bridge?c=milk%2C+cow&bmapon=0")
             off = pg.evaluate("[$('bmapon').checked, $('bmap').classList.contains('on')]")
@@ -268,6 +291,26 @@ def main():
                 if got != (a, b):
                     wrong.append(f"{name}: {got}")
             check(not wrong, "clicking each dot on the square picks that dot" + (f" ({wrong})" if wrong else ""))
+            pg.set_viewport_size({"width": 340, "height": 800})
+            pg.select_option("#bscore", "anchor")
+            pg.wait_for_selector("#barc", state="visible")
+            pg.wait_for_timeout(500)
+            wrong = []
+            spot = """([d, k]) => { $('barc').scrollIntoView({block: 'center'}); const [x, y] = arcPos(d, k === null ? INF : k), r = $('barc').getBoundingClientRect(), z = r.width / AR_BOX[0];
+              return [r.left + z * (AR_X + AR_W * x), r.top + z * (AR_Y + AR_W * (1 - y))] }"""
+            now = "(() => { const O = bOpts(); return [O.deg, O.kap === INF ? null : O.kap] })()"
+            for d, k, name in pg.evaluate("AR_DOTS.map(([d, k, s]) => [d, k === INF ? null : k, s])"):
+                pg.mouse.click(*pg.evaluate(spot, [d, k]))
+                if pg.evaluate(now) != [d, k]:
+                    wrong.append(f"{name}: {pg.evaluate(now)}")
+            check(not wrong, "clicking each dot on the ring picks that dot" + (f" ({wrong})" if wrong else ""))
+            typed = []
+            for t, k in (("-1", "3"), ("2", "∞"), ("∞", "0.5"), ("0.3", "-4")):
+                for box, v in (("#bt", t), ("#bkt", k)):
+                    pg.fill(box, v)
+                    pg.press(box, "Enter")
+                typed.append([pg.input_value("#bt"), pg.input_value("#bkt")])
+            check(typed == [["-1", "3"], ["2", "∞"], ["±∞", "0.5"], ["0", "-1"]], f"typed anchors and strengths are kept, or moved to the nearest allowed value {typed}")
             check(not errors and not errors2, "no script errors")
             pg.close()
 

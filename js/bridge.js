@@ -72,7 +72,7 @@ function anchorFit(v,n,O){
   let M;
   if(zero&&k<=0)M=0;
   else if(k===0){let s=0;for(let i=0;i<n;i++)s+=L[i];M=Math.exp(s/n)}
-  else{let m=-INF;for(let i=0;i<n;i++)m=Math.max(m,k*L[i]);let s=0;for(let i=0;i<n;i++)s+=Math.exp(k*L[i]-m);M=Math.exp((m+Math.log(s/n))/k)}
+  else{let m=-INF;for(let i=0;i<n;i++)m=Math.max(m,k*L[i]);let s=0;for(let i=0;i<n;i++)s+=Math.exp(k*L[i]-m);M=m===-INF?0:Math.exp((m+Math.log(s/n))/k)} // m = -∞: every cosine is on the wrong side of the anchor
   return below?t+M:t-M;
 }
 function bOpts(){
@@ -89,7 +89,21 @@ const bFit=(O,sc,fit)=>fit!=null?fit:sc===INF?0:betaFit(O,-sc);
 const SQ_W=280,SQ_X=36,SQ_Y=10,SQ_BOX=326; // the square's side, its corner, and the size of the drawing around it (as in index.html)
 // The square of (α, β) and the arc of anchors, drawn from the inputs; marks are the scores the page used to offer.
 const SQ_MARKS=[[0,0,'average'],[0,1,'p = 4'],[0,-0.5,'p = 1'],[1,0,'geometric'],[1.7,0,'−0.7'],[2,0,'harmonic'],[INF,INF,'weakest link']];
-const ARC_PRE=[[45,'cosines (t = 0)'],[90,'soft minimum'],[135,'distances (t = 1)']];
+// The ring of anchors: the angle is ψ, so the anchor t, and the distance from the center is the strength κ, from -1 at the
+// inner edge to ∞ at the rim. The hole keeps the angles apart at the lowest κ. Every κ = 0 is the average and every κ = ∞
+// the weakest link, whatever t is. −0.7 has only a button: its dot would touch harmonic's.
+const AR_W=256,AR_X=35,AR_Y=20,AR_BOX=[326,290],AR_0=0.32,AR_DEG=150; // the ring's box, its corner, the drawing's size, the hole's share of the radius, and the angle where it ends
+const AR_MARKS=[[90,0,'average'],[135,2,'p = 4'],[135,-1,'p = 1'],[45,2,'geometric'],[45,3.4,'−0.7'],[45,4,'harmonic'],[90,2,'soft minimum'],[90,INF,'weakest link']],AR_DOTS=AR_MARKS.filter(q=>q[1]!==3.4);
+const arcPos=(deg,kap)=>{const a=(deg-90)*AR_DEG/45*Math.PI/180,r=(AR_0+(1-AR_0)*BK_INV(kap))/2;return[0.5+r*Math.sin(a),0.5+r*Math.cos(a)]}; // in the box, from 0 to 1, y upward
+function arcAt(x,y,slack){ // the setting at a place in the box: the nearest one, or null when further than slack from the ring
+  const r=2*Math.hypot(x-0.5,y-0.5),a=Math.atan2(x-0.5,y-0.5)*180/Math.PI,over=Math.max(0,Math.abs(a)-AR_DEG);
+  if(slack!==undefined&&(r>1+slack||r<AR_0-slack||r*over*Math.PI/180>slack))return null;
+  const k=Math.min(1,Math.max(0,(r-AR_0)/(1-AR_0)));
+  return[90+Math.max(-AR_DEG,Math.min(AR_DEG,a))*45/AR_DEG,k>=0.99?INF:BK_OF(k)];
+}
+const tOf=deg=>Math.abs(deg-90)<1e-9?INF:+((1-Math.tan(deg*Math.PI/180))/2).toFixed(3);
+const degOf=t=>t===INF?90:t>0&&t<1?(t<0.5?45:135):(d=>+(d<0?d+180:d).toFixed(6))(Math.atan(1-2*t)*180/Math.PI);
+const arcSame=(O,[d,k])=>(k===INF||O.kap===INF?k===O.kap:Math.abs(O.kap-k)<1e-3)&&(k===0||k===INF||Math.abs(O.deg-d)<1e-3);
 const ARC_MARKS=[[45,'0'],[Math.atan(3)*180/Math.PI,'−1'],[90,'±∞'],[180-Math.atan(3)*180/Math.PI,'2'],[135,'1']];
 function bDraw(){
   const O=bOpts();document.querySelectorAll('#tab-bridge .bfam').forEach(e=>e.hidden=e.dataset.fam!==O.fam);
@@ -106,18 +120,26 @@ function bDraw(){
     $('bpreB').innerHTML=SQ_MARKS.map(([a,b,lab],i)=>`<button type="button" data-i="${i}" aria-pressed="${a===O.a&&b===O.b}" title="α = ${fmtV(a)}, β = ${fmtV(b)}">${lab}</button>`).join('');
     $('bsq').innerHTML=g;$('bsq').setAttribute('aria-valuetext',`α ${fmtV(O.a)}, β ${fmtV(O.b)}${near?' ('+near[2]+')':''}`);
   }else{
-    const cx=115,cy=112,R=78,P=(phi,r=R)=>[cx+r*Math.sin(phi*Math.PI/180),cy-r*Math.cos(phi*Math.PI/180)],PH=psi=>(psi-90)*150/45;
-    const [x0,y0]=P(-150),[x1,y1]=P(150);
-    let g=`<path d="M${x0} ${y0} A${R} ${R} 0 1 1 ${x1} ${y1}" fill="none" stroke="var(--line)" stroke-width="6" stroke-linecap="round"/>`;
-    for(const [psi,lab] of ARC_MARKS){const ph=PH(psi),[a,b]=P(ph,R-9),[c,d]=P(ph,R+9),[tx,ty]=P(ph,R+21);g+=`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="var(--mute)"/><text x="${tx}" y="${ty+4}" text-anchor="middle" style="font-size:11px">${lab}</text>`}
-    const [hx,hy]=P(PH(O.deg));g+=`<circle cx="${hx}" cy="${hy}" r="8" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
-    const tn=Math.tan(O.psi),soft=Math.abs(O.deg-90)<1e-9,t=(1-tn)/2,k=1-(O.kap===INF?INF:O.kap)*tn/2;
-    const name=O.deg===45?'cosines':O.deg===135?'distances':soft?'soft minimum':'';
-    g+=`<text x="${cx}" y="${cy-4}" text-anchor="middle" style="font-size:12px;fill:var(--ink)">t = ${soft?'±∞':fmtV(+t.toFixed(3))}</text><text x="${cx}" y="${cy+13}" text-anchor="middle" style="font-size:11px">${name}</text>`;
-    $('bpreA').innerHTML=ARC_PRE.map(([d,lab])=>`<button type="button" data-d="${d}" aria-pressed="${O.deg===d}">${lab}</button>`).join('');
-    $('barc').innerHTML=g;$('barc').setAttribute('aria-valuetext',`anchor ${soft?'at infinity':fmtV(+t.toFixed(3))}`);
-    $('bkv').textContent=fmtV(O.kap);
-    $('barcinfo').innerHTML=O.kap===INF?'Weakest link only.':soft?`Soft minimum: −(1/κ) ln mean e<sup>−κc</sup>.`:`Power mean of |c − t|, exponent k = ${fmtV(+k.toFixed(3))}.`;
+    const map=$('bmapon').checked,C=[AR_X+AR_W/2,AR_Y+AR_W/2],RR=AR_W/2,f=v=>v.toFixed(1);
+    const at=(deg,r,off=0)=>{const a=(deg-90)*AR_DEG/45*Math.PI/180;return[C[0]+r*Math.sin(a)-off*Math.cos(a),C[1]-r*Math.cos(a)-off*Math.sin(a)]},rk=k=>RR*(AR_0+(1-AR_0)*BK_INV(k)); // off: sideways, against the clock
+    const pt=(...q)=>at(...q).map(f).join(' '),arc=r=>`M${pt(45,r)}A${f(r)} ${f(r)} 0 1 1 ${pt(135,r)}`,seg=(p,q)=>`M${p}L${q}`,r0=rk(-1);
+    let g=`<path d="${arc(RR)}L${pt(135,r0)}A${f(r0)} ${f(r0)} 0 1 0 ${pt(45,r0)}Z" fill="none" stroke="var(--line)" stroke-width="1.5"/>`;
+    const lab=(p,s,anchor='middle')=>`<text x="${f(p[0])}" y="${f(p[1]+3.5)}" text-anchor="${anchor}" style="font-size:10px">${s}</text>`;
+    for(const [deg,s] of ARC_MARKS){const end=deg===45||deg===135;
+      g+=map?`<path d="${seg(pt(deg,RR),pt(deg,RR+5))}" stroke="var(--edge)"/>`:end?'':`<path d="${seg(pt(deg,r0),pt(deg,RR))}" stroke="var(--line)" stroke-dasharray="2 3"/>`;
+      g+=lab(at(deg,RR+13),end?'t = '+s:s,deg===45?'end':deg===135?'start':'middle')}
+    for(const k of [-1,0,2,5,INF]){const r=rk(k); // κ along the edge where t = 1, written in the gap
+      g+=map?`<path d="${seg(pt(135,r),pt(135,r,-5))}" stroke="var(--edge)"/>`:r>r0&&r<RR?`<path d="${arc(r)}" fill="none" stroke="var(--line)" stroke-dasharray="2 3"/>`:'';
+      g+=lab(at(135,r,-13),k===INF?'∞':String(k).replace('-','−'))}
+    {const [x,y]=at(135,rk(2),-29);g+=`<text x="${f(x)}" y="${f(y)}" text-anchor="middle" style="font-size:11px" transform="rotate(60 ${f(x)} ${f(y)})">κ →</text>`}
+    const say=t=>t===INF?'±∞':fmtV(t);
+    for(const [d,k,s] of AR_DOTS){const [x,y]=at(d,rk(k));g+=`<circle cx="${f(x)}" cy="${f(y)}" r="3.5" fill="var(--ink)" stroke="var(--well)" stroke-width="1.5"><title>${s} (${k===0||k===INF?'':`t = ${say(tOf(d))}, `}κ = ${fmtV(k)})</title></circle>`}
+    const [hx,hy]=at(O.deg,rk(O.kap));g+=`<circle cx="${f(hx)}" cy="${f(hy)}" r="7" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
+    const t=tOf(O.deg),soft=t===INF,k=1-O.kap*Math.tan(O.psi)/2,near=AR_MARKS.find(q=>arcSame(O,q));
+    $('bpreA').innerHTML=AR_MARKS.map((q,i)=>`<button type="button" data-i="${i}" aria-pressed="${arcSame(O,q)}" title="${q[1]===0||q[1]===INF?'':`t = ${say(tOf(q[0]))}, `}κ = ${fmtV(q[1])}">${q[2]}</button>`).join('');
+    $('barc').innerHTML=g;$('barc').setAttribute('aria-valuetext',`t ${soft?'at infinity':fmtV(t)}, κ ${fmtV(O.kap)}${near?' ('+near[2]+')':''}`);
+    if(document.activeElement!==$('bt'))$('bt').value=say(t);if(document.activeElement!==$('bkt'))$('bkt').value=fmtV(O.kap);
+    $('barcinfo').innerHTML=O.kap===INF?'Weakest link only, for any t.':Math.abs(O.kap)<1e-9?'The average, for any t.':soft?`Soft minimum: −(1/κ) ln mean e<sup>−κc</sup>.`:`Power mean of |c − t|, exponent k = ${fmtV(+k.toFixed(3))}.`;
   }
 }
 function bSet(id,v){$(id).value=v;bDraw();cancelAnimationFrame(braf);braf=requestAnimationFrame(run3);linkSoon()}
@@ -162,7 +184,7 @@ function run3now(){
   scan(0,lim,(r,v)=>{const {key:sc,fit}=bScore(v,n,O);
     if(best.length<K||sc<ceil){best.push([r,sc,fit]);best.sort((a,b)=>a[1]-b[1]);if(best.length>K)best.pop();ceil=best[best.length-1][1]}
   });
-  bmSet({key:[SP.id,words.join(),K,centered,!!generic,lim].join('|'),space:SP.id,n,K,size:lim,scan,label:o=>SP.label(o)},best.map(b=>b[0]));
+  bmSet({fam:O.fam,key:[O.fam,SP.id,words.join(),K,centered,!!generic,lim].join('|'),space:SP.id,n,K,size:lim,scan,label:o=>SP.label(o)},best.map(b=>b[0]));
   $('r3').innerHTML=bHead(O)+best.map(([r,sc,fit],k)=>{const eq=bFit(O,sc,fit);
     const per=sense
       ?clues.map((c,ci)=>{const a=cb[ci].arg[r],no=SP.senses(c.w).indexOf(a)+1;return `<span class="win" title="${esc(SP.gloss(a))}">${esc(c.w.replace(/_/g,' '))} ${no} (${esc(short(SP.gloss(a),34))}) ${cb[ci].best[r].toFixed(2)}</span>`}).join(' ')
@@ -192,7 +214,7 @@ function senseBridge(clues,O,f,m){
     if(best.length<K||sc<ceil){best.push([keys[o],sc,Array.from(pick),fit,o]);best.sort((a,b)=>a[1]-b[1]);if(best.length>K)best.pop();ceil=best[best.length-1][1]}
   });
   const same=new Set();best=best.filter(([,,pk])=>{const k=pk.join();if(same.has(k))return false;same.add(k);return true}).slice(0,+$('k').value); // e.g. "banks" is its own WordNet entry with bank's senses
-  bmSet({key:[SP.id,words.join(),$('k').value,f,cmp,lam].join('|'),space:SP.id,n,K:+$('k').value,size:keys.length,scan,label:o=>keys[o].replace(/_/g,' ')},best.map(b=>b[4]));
+  bmSet({fam:O.fam,key:[O.fam,SP.id,words.join(),$('k').value,f,cmp,lam].join('|'),space:SP.id,n,K:+$('k').value,size:keys.length,scan,label:o=>keys[o].replace(/_/g,' ')},best.map(b=>b[4]));
   const lab=(w,i)=>itemLabel(w,groupIn(w,i).ids);
   $('r3').innerHTML=bHead(O,'Word')+best.map(([L,sc,pk,fit],k)=>{const eq=bFit(O,sc,fit);
     const used=[...new Set(pk)];
@@ -206,7 +228,7 @@ function senseBridge(clues,O,f,m){
 // ---------- controls ----------
 F2=new TokenField($('clues'),{type:()=>'word',onChange:()=>{clearTimeout(F2.t);F2.t=setTimeout(run3,450)},onSubmit:run3});
 $('bex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){F2.value=EXAMPLES[SP.kind].b[+b.dataset.k];run3()}});
-let braf=0;$('bk').addEventListener('input',()=>{bDraw();cancelAnimationFrame(braf);braf=requestAnimationFrame(run3)});
+let braf=0;const arcSet=(deg,kap)=>{$('bpsi').value=+deg.toFixed(6);bSet('bk',+BK_INV(kap).toFixed(8))};
 $('bscore').addEventListener('change',run3);
 for(const id of ['ba','bb'])$(id).addEventListener('change',()=>{const v=parseInf($(id).value);$(id).value=Number.isNaN(v)?(id==='ba'?'0':'1'):fmtV(Math.max(v,-0.5));bDraw();run3()});
 { // dragging on the square and the arc; arrow keys nudge
@@ -214,19 +236,26 @@ for(const id of ['ba','bb'])$(id).addEventListener('change',()=>{const v=parseIn
     let near=null,d=0.035;for(const [a,b] of SQ_MARKS){const e=Math.hypot(SQ_G(a)-gx,SQ_G(b)-gy);if(e<d){d=e;near=[a,b]}} // snap to the nearest dot in reach
     if(near)return near;
     const rnd=v=>v===INF?INF:+v.toFixed(v<10?2:1);return[rnd(SQ_INV(gx)),rnd(SQ_INV(gy))]};
-  const arcAt=e=>{const r=$('barc').getBoundingClientRect();let ph=Math.atan2(e.clientX-r.left-115,-(e.clientY-r.top-112))*180/Math.PI;if(Math.abs(ph)>150)ph=ph>0?150:-150;
-    let psi=90+ph*45/150;for(const [m] of ARC_MARKS)if(Math.abs(m-psi)<1.2)psi=m;return+psi.toFixed(3)};
+  const ringAt=e=>{const r=$('barc').getBoundingClientRect(),z=AR_BOX[0]/r.width,x=((e.clientX-r.left)*z-AR_X)/AR_W,y=1-((e.clientY-r.top)*z-AR_Y)/AR_W;
+    let near=null,d=0.035;for(const [a,k] of AR_DOTS){const [u,v]=arcPos(a,k),s=Math.hypot(u-x,v-y);if(s<d){d=s;near=[a,k]}}
+    if(near)return near;
+    let [deg,k]=arcAt(x,y);for(const [m] of ARC_MARKS)if(Math.abs(m-deg)<1)deg=m;
+    if(Math.abs(BK_INV(k)-0.25)<0.012)k=0;return[+deg.toFixed(3),k===INF?k:+k.toFixed(k<10?2:1)]};
   const drag=(el,fn)=>{let on=false;const box=el.closest('.sqbox'),stop=()=>{on=false;box.classList.remove('dragging')};
     el.addEventListener('keydown',()=>el.classList.remove('pfocus'));el.addEventListener('blur',()=>el.classList.remove('pfocus'));
     el.addEventListener('pointerdown',e=>{e.preventDefault();el.classList.add('pfocus');el.focus({preventScroll:true});on=true;box.classList.add('dragging');el.setPointerCapture(e.pointerId);fn(e)});
     el.addEventListener('pointermove',e=>{if(on){e.preventDefault();fn(e)}});el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop)};
   drag($('bsq'),e=>{const [a,b]=sqAt(e);$('ba').value=fmtV(a);bSet('bb',fmtV(b))});
-  drag($('barc'),e=>bSet('bpsi',arcAt(e)));
+  drag($('barc'),e=>arcSet(...ringAt(e)));
   $('bpreB').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const [a,b]=SQ_MARKS[+t.dataset.i];$('ba').value=fmtV(a);bSet('bb',fmtV(b))});
-  $('bpreA').addEventListener('click',e=>{const t=e.target.closest('button');if(t)bSet('bpsi',t.dataset.d)});
+  $('bpreA').addEventListener('click',e=>{const t=e.target.closest('button');if(t)arcSet(...AR_MARKS[+t.dataset.i])});
+  const typed=id=>{const s=$(id).value.replace(/[−–]/g,'-');return parseInf(/∞|inf/i.test(s)?s.replace(/^[±+-]\s*/,''):s)};
+  $('bt').addEventListener('change',()=>{const t=typed('bt'),O=bOpts();$('bt').blur();arcSet(Number.isNaN(t)?O.deg:degOf(t),O.kap)});
+  $('bkt').addEventListener('change',()=>{const k=typed('bkt'),O=bOpts();$('bkt').blur();arcSet(O.deg,Number.isNaN(k)?O.kap:Math.max(-1,k))});
   $('bsq').addEventListener('keydown',e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,1],ArrowDown:[0,-1]}[e.key];if(!d)return;e.preventDefault();const O=bOpts();
     const mv=(v,k)=>{const g=Math.min(1,Math.max(0,SQ_G(v)+k*0.01));const w=SQ_INV(g);return w===INF?INF:+w.toFixed(w<10?2:1)};$('ba').value=fmtV(mv(O.a,d[0]));bSet('bb',fmtV(mv(O.b,d[1])))});
-  $('barc').addEventListener('keydown',e=>{const d={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];if(!d)return;e.preventDefault();bSet('bpsi',Math.min(135,Math.max(45,+$('bpsi').value+d*0.5)))});
+  $('barc').addEventListener('keydown',e=>{const d={ArrowLeft:[-0.5,0],ArrowRight:[0.5,0],ArrowUp:[0,0.01],ArrowDown:[0,-0.01]}[e.key];if(!d)return;e.preventDefault();const O=bOpts();
+    const x=Math.min(1,Math.max(0,BK_INV(O.kap)+d[1]));arcSet(Math.min(135,Math.max(45,O.deg+d[0])),d[1]?(x>=0.99&&d[1]>0?INF:BK_OF(Math.min(x,0.989))):O.kap)});
 }
 for(const id of ['bctr','bcom','rare3','bcmp','bpos'])$(id).addEventListener('change',run3);
 function showPrior(){const l=PR_OF(+$('bprior').value);$('bprv').textContent=l?'λ = '+l:'off'}

@@ -58,7 +58,7 @@ async function applyLink(){
       rows.forEach((r,i)=>{const R=SROWS[i];if(!R||!r[2])return;if(r[2]==='hard'){R.hd.checked=true}else{R.hd.checked=false;R.wt.value=r[2]}R.hdTouched=true;sWtVis(R)});
       sUpdateStrict();runSolve();
     }
-    ['bk','gp','pp','p'].forEach(id=>{const el=$(id);if(L.c.includes(id))el.dispatchEvent(new Event('input'))});
+    ['gp','pp','p'].forEach(id=>{const el=$(id);if(L.c.includes(id))el.dispatchEvent(new Event('input'))});
   }finally{linkApplying=false}
 }
 $('copylink').addEventListener('click',async()=>{updateLink();const url=location.href,b=$('copylink');

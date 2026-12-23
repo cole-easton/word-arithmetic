@@ -138,17 +138,19 @@ Thresholds around 0.4–0.5 work; 0.7 is too high for GloVe, where most words ha
 
 - A map on Bridge's (α, β) square (`js/bridgemap.js`; write-up: "The map of the square"): lines where the list
   changes, bolder the higher the place that changes, with the current top word's region and the current list's part of it shaded,
-  and a label for each top word. Every contender for the top K is found exactly first, so
-  the whole square needs only a few dozen words. Possible follow-ups: the same for the moving anchor, whose settings (ψ, κ) also
-  fill a rectangle but whose control is an arc and a slider; and showing a region's words on hover.
+  and a label for each top word (with a pointer when its region is too thin to hold one). Every contender for the top K is found exactly first, so
+  the whole square needs only a few dozen words. Possible follow-up: showing a region's words on hover.
+- The moving anchor's arc and strength slider became one ring: the angle is the anchor t, the distance from the center the
+  strength κ. It has the same map, dots for the named settings, and typed t and κ.
+- Fixed: with every cosine on the wrong side of the anchor (possible in word senses with t near 0), the anchor score was
+  not a number, and wrong words could fill the list.
 - Fixed: at large α (38 and up in tests) with β ≠ 0, words with a tiny positive cosine could head a two-pole list,
   because two huge numbers cancelled in the table for u.
 
 - Bridge scores unified into two families (write-up: "One family of scores"). *Two poles*: u′(c) = c^(−α)(1 − c)^β,
   picked on a square; its edges are the power means of cosines (β = 0) and of distances (α = 0). *Moving anchor*:
   power means of |c − t|, picked on an arc via ψ with t = ½(1 − tan ψ), plus a strength κ; passes through the soft
-  minimum. Every earlier setting reproduces identically, and old links migrate. Possible follow-ups: a typed κ (the
-  slider can't land exactly on every value), and showing a setting from one family as the nearest point of the other.
+  minimum. Every earlier setting reproduces identically, and old links migrate. Possible follow-up: showing a setting from one family as the nearest point of the other.
 
 - Numberbatch as a third mode (Words · Numberbatch), with data credits and licenses on the page, in the README and
   in the write-up.
