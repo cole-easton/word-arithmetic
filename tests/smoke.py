@@ -265,9 +265,15 @@ def main():
             for mode in ("word", "nb", "sense"):
                 if mode != "word":
                     switch(pg, mode)
-                tops = pg.evaluate("""() => { document.querySelector('#bex [data-t]').click(); const kap = bOpts().kap;
-                  return [45, 135].map(d => { arcSet(d, kap); run3now(); return document.querySelector('#r3 li .w').textContent.trim() }) }""")
-                check(tops[0] != tops[1], f"{mode}: in the example for t, the top word is {tops[0]} at t = 0 and {tops[1]} at t = 1")
+                tops = pg.evaluate("""() => { const [spiral, hole] = B_EX_T[SP.id], kap = {word: 2.7, nb: 3, sense: 2.3}[SP.id];
+                  $('bscore').value = 'anchor';
+                  const top = (d, k) => { $('bpsi').value = d; $('bk').value = BK_INV(k); run3now(); return document.querySelector('#r3 li .w').textContent.trim() };
+                  const around = k => [...new Set([45, 47, 50, 60, 75, 90, 105, 120, 135].map(d => top(d, k)))];
+                  F2.value = spiral; const s = [top(45, kap), top(135, kap)];
+                  F2.value = hole; return {s, hole: around(-1), avg: around(0), rim: around(INF)} }""")
+                check(tops["s"][0] != tops["s"][1], f"{mode}: first example for t: {tops['s'][0]} at t = 0, {tops['s'][1]} at t = 1")
+                check(len(tops["hole"]) > 1 and len(tops["avg"]) == len(tops["rim"]) == 1,
+                      f"{mode}: second example for t: the top word changes along the hole {tops['hole']}, not along κ = 0 or the rim")
             pg.evaluate("$('bscore').value = 'beta'")
             switch(pg, "word")
             for mode, clues, k, prior in (("word", "spider, internet", 5, 0), ("word", "river, money, bank, tree", 10, 0),

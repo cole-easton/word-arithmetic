@@ -8,8 +8,7 @@ function chips(){
   $('eex').innerHTML=E_EX[SP.kind].map((e,k)=>`<button type="button" class="chip" data-k="${k}">${esc(e[0])}</button>`).join('');
   $('qex').innerHTML=Q_EX[SP.kind].map((e,k)=>`<button type="button" class="chip" data-k="${k}">${esc(e[0])}</button>`).join('');
   $('gex').innerHTML=G_EX[SP.kind].map((e,k)=>`<button type="button" class="chip" data-k="${k}">${esc(gExLabel(e))}</button>`).join('');
-  $('bex').innerHTML=E.b.map((e,k)=>`<button type="button" class="chip" data-k="${k}">${miniBubbles(e,'word')}</button>`).join('')
-    +`<button type="button" class="chip" data-t="1" title="Moving anchor, κ = ${B_EX_T[SP.id][1]}: drag around the ring">${miniBubbles(B_EX_T[SP.id][0],'word')} <span class="exnote">changes with <i>t</i></span></button>`;
+  $('bex').innerHTML=bExamples().map((e,k)=>`<button type="button" class="chip" data-k="${k}">${miniBubbles(e,'word')}</button>`).join('');
   const N=SP.id==='nb'?{note:'Type a formula of words. It\'s evaluated on ConceptNet Numberbatch vectors, which combine word co-occurrence with the ConceptNet knowledge graph, and you get the closest words, scored by cosine similarity (1 = same direction).',plain:'ConceptNet Numberbatch word vectors. Results are the nearest words by cosine similarity.'}:E;
   $('modeNote').textContent=PLAIN?N.plain:N.note;
 }

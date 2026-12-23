@@ -13,8 +13,9 @@ const EXAMPLES={
         set:['paris.n.01','berlin.n.01','madrid.n.01','rome.n.01','vienna.n.01','banana.n.02'].map(n=>S(n.split('.')[0],n)).join(', '),
         note:'Every WordNet sense has its own vector, so "bank" the riverside and "bank" the institution are different points. Type a word and pick a sense to make a bubble.',plain:'LMMS word-sense vectors: one point per WordNet sense.'}
 };
-// Bridge clues for which the anchor t changes the top word, one per vector space, with the strength κ where it shows best.
-const B_EX_T={word:['sun, teacher',2.7],nb:['storm, table',3],sense:['baseball, queen',2.3]};
+// More Bridge clues, per vector space, for which the anchor t matters: on the ring, the first pair has a boundary that spirals from
+// one flat end to the other, the second a boundary that ends on the hole.
+const B_EX_T={word:['sun, teacher','forest, knight'],nb:['storm, table','fire, poem'],sense:['baseball, queen','hat, glass']};
 const AX_EX_S=[
   ['Bank senses: river ↔ money',S('river','river.n.01'),S('money','money.n.01'),'','',[['bank','bank.n.01'],['bank','depository_financial_institution.n.01'],['bank','bank.n.06'],['bank','savings_bank.n.02'],['shore','shore.n.01'],['riverbank','riverbank.n.01'],['sandbank','sandbank.n.01'],['loan','loan.n.01'],['deposit','deposit.n.04'],['vault','vault.n.02'],['current','current.n.02'],['teller','teller.n.03']].map(([w,n])=>S(w,n)).join(', ')],
   ['Jobs: feminine ↔ masculine',S('woman','woman.n.01')+', '+S('girl','girl.n.01'),S('man','man.n.01')+', '+S('boy','male_child.n.01'),'','',[['nurse','nurse.n.01'],['doctor','doctor.n.01'],['engineer','engineer.n.01'],['teacher','teacher.n.01'],['secretary','secretary.n.02'],['chief_executive_officer','chief_executive_officer.n.01'],['janitor','janitor.n.01'],['lawyer','lawyer.n.01'],['librarian','librarian.n.01'],['programmer','programmer.n.01'],['farmer','farmer.n.01'],['dancer','dancer.n.01']].map(([w,n])=>S(w,n)).join(', ')],
