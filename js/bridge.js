@@ -227,7 +227,8 @@ function senseBridge(clues,O,f,m){
 
 // ---------- controls ----------
 F2=new TokenField($('clues'),{type:()=>'word',onChange:()=>{clearTimeout(F2.t);F2.t=setTimeout(run3,450)},onSubmit:run3});
-$('bex').addEventListener('click',e=>{const b=e.target.closest('button');if(b){F2.value=EXAMPLES[SP.kind].b[+b.dataset.k];run3()}});
+$('bex').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+  if(b.dataset.t){const [clues,kap]=B_EX_T[SP.id];F2.value=clues;$('bscore').value='anchor';arcSet(90,kap)}else{F2.value=EXAMPLES[SP.kind].b[+b.dataset.k];run3()}});
 let braf=0;const arcSet=(deg,kap)=>{$('bpsi').value=+deg.toFixed(6);bSet('bk',+BK_INV(kap).toFixed(8))};
 $('bscore').addEventListener('change',run3);
 for(const id of ['ba','bb'])$(id).addEventListener('change',()=>{const v=parseInf($(id).value);$(id).value=Number.isNaN(v)?(id==='ba'?'0':'1'):fmtV(Math.max(v,-0.5));bDraw();run3()});

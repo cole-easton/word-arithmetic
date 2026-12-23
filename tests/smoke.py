@@ -262,6 +262,14 @@ def main():
                 $('bpsi').value = s[0]; $('bk').value = BK_INV(s[1]); run3now();
                 if (BM.cur !== names[m.order[j * G + i]]) bad.push(s) }
               return bad }"""
+            for mode in ("word", "nb", "sense"):
+                if mode != "word":
+                    switch(pg, mode)
+                tops = pg.evaluate("""() => { document.querySelector('#bex [data-t]').click(); const kap = bOpts().kap;
+                  return [45, 135].map(d => { arcSet(d, kap); run3now(); return document.querySelector('#r3 li .w').textContent.trim() }) }""")
+                check(tops[0] != tops[1], f"{mode}: in the example for t, the top word is {tops[0]} at t = 0 and {tops[1]} at t = 1")
+            pg.evaluate("$('bscore').value = 'beta'")
+            switch(pg, "word")
             for mode, clues, k, prior in (("word", "spider, internet", 5, 0), ("word", "river, money, bank, tree", 10, 0),
                                           ("sense", "violin, arrow", 5, 40)):
                 if pg.evaluate("SP.id") != mode:
