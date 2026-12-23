@@ -16,6 +16,73 @@ which license applies would settle it; if the answer is CC BY or similar, the cr
 
 ## Designed, not scheduled
 
+### A labels setting: none, some or all
+
+**Background.** Bridge's score has two controls that are also maps: the (α, β) square and the (t, κ) ring
+(`js/bridgemap.js`; write-up, "The map of the square"). Bold lines separate regions with different top words, and `bmLabels`
+writes each region's top word on the map. Thin regions often get no label: for the clues `forest, knight, sand` on the ring
+("moving anchor"), *dunes* (a sliver beside the hole near t = 0, at most 14 pixels thick) and *green* (4 to 9 pixels thick, at
+the rim) have none. A rule that labels them was built and tried in December 2026. Cole preferred the calmer old rule as the
+default, and suggested a global setting with three choices:
+
+- **None**: no labels. The lines, shading and marked dots stay.
+- **Some**: the rule the page uses now (below).
+- **All**: the rule that was tried (below).
+
+**Some (the current rule).** Sizes are in CSS pixels.
+1. A word whose box fits inside its region, 6 clear of the marked dots, goes where the box has the most room.
+2. Otherwise it gets a pointer: the word sits inside a labeled region with 3 to spare, 7 from the dots and 5 from other labels,
+   and a line of length 12 to 60 runs to one of the thickest places of its own region. The line may cross only those two
+   regions, and no label or dot. The shortest line wins.
+3. A region under 3 thick, or with no such place, gets neither.
+
+**All (tried, then removed).** The same, with four changes in the pointer part of `bmLabels`:
+1. *The ring's hole can hold labels.* The box must fit in the hole's circle. The hole's pixels have the empty list, so a host
+   without a word (`{}`) also passes the test that the line crosses only two regions. Without this *dunes* has no place.
+2. *Labels in the hole keep off its middle*, by adding up to 16 to the length being minimized, so that two fit. Without it,
+   `fire, poem` in Numberbatch shows *poetry* but not *flames*.
+3. *Smaller margins*: 1 instead of 3 inside the host, and lines from 8 long instead of 12.
+4. *Thinner targets*: if no pointer reaches the thickest places, try places of middling thickness, then any at least 3 thick.
+   *Green* needs this: its thickest place is at t = 0, where the band beside it is too narrow for the word.
+
+It doesn't label literally everything (step 3 still applies), so the choice may need another name, such as "more". The code,
+as replacements in the pointer loop:
+
+```js
+// instead of `let tips=[]` … `tips=L}`, the `continue` and the thinning to 40 tips:
+const levels=[];for(let t=Math.ceil(3*px);;t++){ /* same scan for L */ if(!L.length)break;levels.push(L)}
+let best=null;for(const L of new Set([levels[levels.length-1],levels[levels.length>>1],levels[0]])){if(best||!L)break;
+  const step=Math.ceil(L.length/60),tips=L.filter((_,k)=>k%step===0);
+  /* the loops over y, x and tips, with: */
+  const host=words.find(k=>k.at&&k.inside(x-1,y-1,q.W+2,q.H+2))||(m.fam==='anchor'&&
+    Math.hypot(Math.abs(x+q.W/2-G/2)+q.W/2,Math.abs(y+q.H/2-G/2)+q.H/2)<AR_0*G/2-px&&{});if(!host)continue;
+  const mid=host.at?0:Math.max(0,16*px-Math.abs(y+q.H/2-G/2));
+  if(d<8*px||d>60*px||(best&&d+mid>=best.d))continue;
+  if(ok)best={d:d+mid,x,y,ex,ey,tx,ty};
+}
+```
+
+**To decide.**
+- *What "global" covers*: only Bridge's two maps, or every figure with word labels (the Formula map, Axes, Plot, Eigen, Paths,
+  Centers)? "Some" and "all" are defined only for the maps so far; each other figure would need its own meaning for them.
+- *Where it goes*: beside "Show regions" if it covers only the maps, or with "Copy link" and "Light mode" (`.util` in
+  `index.html`) if it covers the whole page.
+- *Remembered or linked*: a page-wide choice could be remembered like the light and dark choice; a Bridge choice should be in
+  the link like the other controls.
+
+**To build it for the maps.** Suggested default: "some", so that old links look the same.
+- Add a control (a three-way choice; suggested id `bmaplabels`) next to `bmapon` in `index.html`. Add it to `CONTROLS`
+  (`js/modes.js`) and to the `bridge` entry of `LINKF` (`js/links.js`), and check that `applyLink` restores it.
+- `bmBuild` ends with `await bmLabels({fam,G,order,lists},S,alive)`, on a copy of the map at one point per CSS pixel. Keep that
+  copy, so that changing the setting redraws only the labels. For "none", empty the label element (`BM_FAM[fam].lab`).
+- `m.done` is set after the labels, and the tests wait for it. A redraw needs the same run token (`BM.run`), and `bmLabels` must
+  keep yielding: the scan over places is its slow part.
+- Tests (part 7 of `tests/smoke.py`): under "all", `forest, knight, sand` labels both *dunes* and *green*, and `fire, poem` in
+  Numberbatch labels both *flames* and *poetry*; under "none" there are no labels; every label sits in, or points to, its own
+  word's region (already tested for "some"); a link restores the setting.
+- Look at both themes and a phone. Clues that show it well on the ring: `honey, butter, crown`; `guitar, lamp, door`;
+  `music, guitar, cloud`; `chess, bank`; and in the word senses `bird, heart`.
+
 ### Floors and ceilings in Bridge (anchors inside 0 to 1)
 
 **Background.** Bridge ranks a candidate word by a kind of average of its cosines c₁ … cₙ with the clues (cosine:
