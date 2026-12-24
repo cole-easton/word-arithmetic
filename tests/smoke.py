@@ -18,7 +18,7 @@ What it checks:
   3. On the demo, every example button in every tab runs without a red error (GloVe and Numberbatch; skipped
      with --quick).
   map. The Formula map (run it with --only=map): the distances drawn from the result follow the cosines for every word shown, the
-     formula's own included.
+     formula's own included, and most pairs of the main vectors keep their side of perpendicular.
   4. The Bridge score families agree with their closed forms (see the write-up, "One family of scores"):
      two poles at α = 0 is the power mean of distances, at β = 0 the power mean of cosines; the moving anchor at
      ψ = 45° and 135° is the same pair; the incomplete-beta table matches direct integration.
@@ -125,6 +125,9 @@ def main():
         if wants("map"):
             print("map. The Formula map keeps the order of closeness")
             pg, errors = open_page(browser, DEMO)
+            pg.evaluate("() => { F1.value = 'μ'; run1() }")
+            check(pg.evaluate("document.querySelectorAll('#svg g.dot').length") == 9 and not red_messages(pg, "formula"),
+                  "μ alone, a formula without words, draws its map")
             for mode, formulas in (("word", ["king - man + woman", "mean(cat, dog, horse)", "cat + dog"]),
                                    ("nb", ["cat + pepper - tomato", "king - man + woman"])):
                 if mode != "word":
@@ -140,9 +143,19 @@ def main():
                             px: Math.hypot(at(i)[0] - x0, at(i)[1] - y0)})).filter((_, i) => i !== ri);
                         const bad = [];
                         for (const a of pts) for (const b of pts) if (a.cos > b.cos + 1e-5 && a.px >= b.px) bad.push(a.w + '/' + b.w);
-                        return {n: pts.length, bad, cap: document.querySelector('#cap').textContent};
+                        const ix = k => lastPts.map((p, i) => p.kind === k ? i : -1).filter(i => i >= 0), X = lastPts.map(unit);
+                        const cosOf = (a, b) => a.reduce((s, x, j) => s + x * b[j], 0) / Math.hypot(...a) / Math.hypot(...b);
+                        const step = R => mapVectors(ix('in'), ix('nb'), ri).map(([a, b]) => R[b].map((x, j) => x - R[a][j]));
+                        const T = step(X), M = step(lastPts.map((_, i) => at(i))); let off = 0, tot = 0;
+                        for (let i = 0; i < T.length; i++) for (let j = i + 1; j < T.length; j++) {
+                            const c = cosOf(T[i], T[j]); if (Math.abs(c) < 0.05) continue;
+                            tot += Math.abs(c); if (c * cosOf(M[i], M[j]) <= 0) off += Math.abs(c) }
+                        return {vecs: T.length, off: off / tot, main: cosOf(T[0], T[1]) * cosOf(M[0], M[1]) > 0, n: pts.length, bad, cap: document.querySelector('#cap').textContent};
                     }""", f)
                     check(r["n"] > 8 and not r["bad"], f"{mode}: {f}: all {r['n']} words in order" + (f" (wrong: {r['bad'][:4]})" if r["bad"] else ""))
+                    check(r["vecs"] == 12 and r["off"] < 0.2, f"{mode}: {f}: directions of the 12 main vectors ({100 * r['off']:.0f}% wrong, weighted)")
+                    if mode == "nb":
+                        check(r["main"], f"{mode}: {f}: the top word lies on its true side of the first word")
                     check(r["cap"].startswith(f"All {r['n']} words"), f"{mode}: {f}: the caption says so")
             check(not errors, "no script errors")
             pg.close()
