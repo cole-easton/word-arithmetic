@@ -34,7 +34,7 @@
 
 \title{Word Arithmetic\\[4pt]\large Algorithms and design decisions}
 \author{}
-\date{Last updated December 22, 2026}
+\date{Last updated December 24, 2026}
 
 \begin{document}
 \maketitle
@@ -85,7 +85,7 @@ Each set of data files keeps the license of its source; the page's own code does
 \item GloVe is released under the Open Data Commons Public Domain Dedication and License v1.0, which places no conditions on reuse.
 \item ConceptNet Numberbatch is released under CC BY-SA 4.0. The files in \texttt{data/numberbatch/} are an adaptation (English single words, reordered, rescaled, 8-bit), so they carry the same license, and each begins with the credit the authors ask for: ``This data contains semantic vectors from ConceptNet Numberbatch, by Luminoso Technologies, Inc. You may redistribute or modify the data under the terms of the CC-By-SA 4.0 license.''
 \item WordNet 3.0 requires its copyright notice and license, including the disclaimer, on every copy. The notice (``WordNet 3.0 Copyright 2006 by Princeton University. All rights reserved.'') is in the page footer and the full license is in \texttt{data/senses/WORDNET-LICENSE.txt}.
-\item LMMS-SP is credited in the page and here \cite{lmms}; the LMMS code is GPL v3, and the authors' figshare release of the vectors (doi:10.6084/m9.figshare.21975734.v1) lists no license, so permission to redistribute them has not been stated either way.
+\item LMMS-SP is credited in the page and here \cite{lmms}; the LMMS code is GPL v3, and the authors' figshare release of the vectors (doi:10.6084/m9.figshare.21975734.v1) lists no license, but Daniel Loureiro confirmed (personal communication, December 24, 2026) that they may be used and redistributed, including the centered 8-bit version. The terms that apply are those of their sources, mainly WordNet 3.0 and BERT-large (Apache 2.0).
 \end{itemize}
 
 \section{Input: bubbles}
@@ -463,7 +463,7 @@ The field in the header plots words at $(z_1,z_2,z_3)$: about two hundred everyd
 \begin{thebibliography}{99}
 \bibitem{numberbatch} R.~Speer, J.~Chin, C.~Havasi. ConceptNet 5.5: An open multilingual graph of general knowledge. \emph{AAAI}, 2017.
 \bibitem{glove} J.~Pennington, R.~Socher, C.~D.~Manning. GloVe: Global vectors for word representation. \emph{EMNLP}, 2014.
-\bibitem{lmms} D.~Loureiro, A.~M.~Jorge, J.~Camacho-Collados. LMMS reloaded: Transformer-based sense embeddings for disambiguation and beyond. \emph{Artificial Intelligence} 305, 2022.
+\bibitem{lmms} D.~Loureiro, A.~M.~Jorge, J.~Camacho-Collados. LMMS reloaded: Transformer-based sense embeddings for disambiguation and beyond. \emph{Artificial Intelligence} 305, 103661, 2022.
 \bibitem{wordnet} G.~A.~Miller. WordNet: A lexical database for English. \emph{Communications of the ACM} 38(11), 1995.
 \bibitem{semcor} G.~A.~Miller, C.~Leacock, R.~Tengi, R.~T.~Bunker. A semantic concordance. \emph{Proceedings of the ARPA Human Language Technology Workshop}, 1993.
 \bibitem{ethayarajh} K.~Ethayarajh. How contextual are contextualized word representations? \emph{EMNLP}, 2019.

@@ -95,11 +95,13 @@ appear in the page's footer and in the Reference tab.
   license; each file starts with the credit and a note of the changes. Rebuild with `python build_numberbatch.py`
   after putting the English download in `raw/`.
 - **LMMS-SP**: D. Loureiro, A. M. Jorge, J. Camacho-Collados, *LMMS Reloaded: Transformer-based Sense Embeddings for
-  Disambiguation and Beyond*, Artificial Intelligence 305 (2022). https://github.com/danlou/LMMS . The code is GPL v3.
+  Disambiguation and Beyond*, Artificial Intelligence 305 (2022), 103661. https://github.com/danlou/LMMS . The code is GPL v3.
   The vectors used here are the 300-dimension BERT-large synset vectors, `lmms-sp-usm.bert-large-cased.synsets.300d`,
   from the authors' figshare release (D. Loureiro, *LMMS-SP BERT-LARGE-CASED*, figshare, 2023,
-  doi:10.6084/m9.figshare.21975734.v1). That release lists **no license**, so strictly nobody has been granted the
-  right to redistribute them, though the authors publish them for others to use. See ROADMAP.md.
+  doi:10.6084/m9.figshare.21975734.v1). That release lists no license, but Daniel Loureiro confirmed by email on
+  December 24, 2026 that there are no restrictions on his side: the vectors, including this page's centered 8-bit version,
+  may be used and redistributed. The terms that apply are those of what they were built from, mainly WordNet 3.0 (with its
+  SemCor annotations; notice below) and BERT-large (Apache 2.0). Citation is appreciated, not required.
 - **WordNet 3.0** (Princeton University), via NLTK: senses, definitions and sense frequencies. "WordNet 3.0 Copyright
   2006 by Princeton University. All rights reserved." Its license requires the notice and the license text, with its
   disclaimer, on every copy: the full text is in `data/senses/WORDNET-LICENSE.txt` and the notice is in the footer.

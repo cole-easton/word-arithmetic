@@ -139,8 +139,8 @@ After changing the write-up: set its `\date{Last updated …}` line to today, co
 - License obligations, all already in place; keep them: the footer credits all four sources and links to the
   Reference tab's "Data credits and licenses" section; every Numberbatch file starts with its CC BY-SA credit and
   change note, and `data/numberbatch/LICENSE.txt` releases those files under CC BY-SA 4.0;
-  `data/senses/WORDNET-LICENSE.txt` must ship with the sense data. The LMMS-SP vectors' license is still an open
-  question (see the roadmap).
+  `data/senses/WORDNET-LICENSE.txt` must ship with the sense data. The LMMS-SP vectors may be
+  redistributed, by the author's permission (`README.md`, "Sources and licenses"); keep their credit too.
 
 ## Deploying
 

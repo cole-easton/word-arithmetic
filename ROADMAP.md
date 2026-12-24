@@ -6,14 +6,6 @@ described in `docs/word-arithmetic.pdf`; how to run and maintain the page is in 
 Each idea has a status: **on hold** (designed, waiting on a decision), **open** (worth doing, no design yet), or
 **done** (kept briefly for reference, then removed).
 
-## Next
-
-### Permission for the LMMS-SP vectors
-
-The sense vectors come from the authors' figshare release (doi:10.6084/m9.figshare.21975734.v1), which lists no
-license, and the LMMS code's GPL v3 doesn't clearly cover the data. Writing to the author (Daniel Loureiro) to ask
-which license applies would settle it; if the answer is CC BY or similar, the credit already on the page covers it.
-
 ## Designed, not scheduled
 
 ### A labels setting: none, some or all
@@ -203,6 +195,8 @@ Thresholds around 0.4–0.5 work; 0.7 is too high for GloVe, where most words ha
 
 ## Done (recent)
 
+- Permission for the LMMS-SP vectors: Daniel Loureiro confirmed on December 24, 2026 that they may be used and
+  redistributed, including the centered 8-bit version (details in `README.md`, "Sources and licenses").
 - A map on Bridge's (α, β) square (`js/bridgemap.js`; write-up: "The map of the square"): lines where the list
   changes, bolder the higher the place that changes, with the current top word's region and the current list's part of it shaded,
   and a label for each top word (with a pointer when its region is too thin to hold one). Every contender for the top K is found exactly first, so
