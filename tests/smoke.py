@@ -5,7 +5,7 @@ Run from the project folder:
     playwright install chromium
     python tests/smoke.py            # about two minutes
     python tests/smoke.py --quick    # skips clicking every example
-    python tests/smoke.py --only=1,2 # only some parts: 1, 2, 3word, 3nb, 4, 5, 6, 7 (they are independent, so they can run
+    python tests/smoke.py --only=1,2 # only some parts: 1, 2, 3word, 3nb, 4, 5, 6, 7, 8 (they are independent, so they can run
                                      # at the same time in separate terminals)
 
 Set CHROME=/path/to/chrome to use an installed browser instead of Playwright's.
@@ -26,6 +26,7 @@ What it checks:
   6. Words with similar vectors get similar colors, the field in the header turns to face each result, light mode is remembered, and nothing overflows a phone screen.
   7. The maps on Bridge's square and ring: at sampled points, the region is the list the page computes there; it can be turned off, and
      a link remembers that. Clicking a dot on either control picks that dot, and typed anchors work.
+  8. Bridge's "Span" button switches to Numberbatch, turns centering off, sets the score and keeps the clues, on both controls.
 """
 import math, os, pathlib, random, sys
 from playwright.sync_api import sync_playwright
@@ -331,6 +332,22 @@ def main():
             check(typed == [["-1", "3"], ["2", "∞"], ["±∞", "0.5"], ["0", "-1"]], f"typed anchors and strengths are kept, or moved to the nearest allowed value {typed}")
             check(not errors and not errors2, "no script errors")
             pg.close()
+
+        if wants("8"):
+            print("8. The Span button")
+            state = "[SP.id, $('bctr').checked, F2.segments().filter(g => g.k === 'word').map(g => g.w).join(), ...document.querySelector(ID + ' [aria-pressed=true]')?.textContent.split('|') || []]"
+            for control, box, setting in (("beta", "#bpreB", ["3", "0"]), ("anchor", "#bpreA", ["0", "6"])):
+                pg, errors = open_page(browser, "index.html", f"#bridge?c=golf%2C+brass&bscore={control}")
+                pg.click(f"{box} button:has-text('Span')")
+                pg.wait_for_function("SP.id === 'nb' && $('r3').children.length > 1", timeout=120000)
+                pg.wait_for_timeout(500)
+                got = pg.evaluate(state.replace("ID", f"'{box}'")) + [pg.input_value(i) for i in (("#ba", "#bb") if control == "beta" else ("#bt", "#bkt"))]
+                check(got == ["nb", False, "golf,brass", "Span"] + setting, f"{control}: it sets the space, centering and score, and keeps the clues {got}")
+                pg.check("#bctr")
+                pg.wait_for_timeout(500)
+                check(pg.evaluate(state.replace("ID", f"'{box}'"))[3:] == [], f"{control}: it is no longer marked once the space is centered")
+                check(not errors, "no script errors")
+                pg.close()
 
         browser.close()
 

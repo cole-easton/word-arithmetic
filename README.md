@@ -62,6 +62,7 @@ chromium`; add `--quick` to skip clicking every example, or `--only=1,2` to run 
 | `README.md` | this file | no |
 | `CLAUDE.md` | working notes for Claude (conventions, how to check a change, deployment) | no |
 | `tests/smoke.py` | browser checks: every page, mode, tab and example, the Bridge score formulas, links | no |
+| `games/` | word games that use these vectors: a separate repo, ignored by this one. Bridge links to one of them, Span | see its own README |
 | `ROADMAP.md` | ideas discussed but not built yet, with designs for picking them up | no |
 
 ## Rebuilding the data

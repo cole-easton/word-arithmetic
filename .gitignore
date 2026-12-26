@@ -4,6 +4,9 @@
 *.npy
 raw/
 
+# Word games: a separate repo that sits in this folder
+/games/
+
 # Python
 __pycache__/
 *.pyc

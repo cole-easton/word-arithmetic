@@ -34,7 +34,7 @@
 
 \title{Word Arithmetic\\[4pt]\large Algorithms and design decisions}
 \author{}
-\date{Last updated December 24, 2026}
+\date{Last updated December 25, 2026}
 
 \begin{document}
 \maketitle
@@ -237,6 +237,8 @@ Some fainter lines cut across the others at an angle. They belong to words whose
 \paragraph{Drawing it.} On the square, at a grid of points, $\int c^{-\alpha}(1-c)^{\beta}\,dc$ is computed between neighboring values among the contenders' cosines, by Gauss quadrature in steps that shrink toward 0 and 1. The integrand is a product, so one table for each $\alpha$ and one for each $\beta$ serve the whole square. The square's grid has $161\times161$ points, the ring's $121$ angles by $151$ strengths. Each word's average of $u$ is carried back to the cosine scale by the inverse of the piecewise linear function through $u$ at the contenders' cosines. It is increasing, so the order at each grid point is exact, and the values change slowly from one point to the next, so they can be interpolated to every pixel. Between two words next to each other in the list, with scores $f\ge0$ apart, the boundary is about $f/|\nabla f|$ pixels away, and each line is drawn from that distance. Its place and width are then right to within a pixel, and its edges smooth. (An earlier version colored whole pixels, and the ring's many near-parallel lines made moir\'e patterns.) At 2{,}500 sampled points, across all three modes, the map agreed with the list the page computes there from the full vocabulary, except at 3 that lay within a pixel of a line.
 
 The exponent can change which word ranks first, not just the scores. With two clues, cosines $(0.5,0.5)$ beat $(1,0.32)$ under the plain harmonic mean ($0.500$ against $0.485$) but lose after raising to the power $0.7$ ($0.616$ against $0.621$). Under a geometric mean the power would factor out and could not change the order.
+
+\paragraph{The Span preset.} One marked setting is named after a use rather than a mean: Span, a daily word game built on this score, takes $\alpha=3$, $\beta=0$ (the power mean of the cosines with exponent $-2$; on the ring $t=0$, $\kappa=6$) on Numberbatch without centering. Its button sets the space and turns centering off as well, and keeps the clues; its dot sets only $(\alpha,\beta)$. The game's list can differ slightly from the page's, because it searches fewer words, leaves out every form of a clue, and also accepts the winner after a small penalty for rare words.
 
 \section{Axes}
 \subsection{Directions}
