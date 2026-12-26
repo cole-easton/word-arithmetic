@@ -34,7 +34,7 @@
 
 \title{Word Arithmetic\\[4pt]\large Algorithms and design decisions}
 \author{}
-\date{Last updated December 25, 2026}
+\date{Last updated December 26, 2026}
 
 \begin{document}
 \maketitle
@@ -238,7 +238,7 @@ Some fainter lines cut across the others at an angle. They belong to words whose
 
 The exponent can change which word ranks first, not just the scores. With two clues, cosines $(0.5,0.5)$ beat $(1,0.32)$ under the plain harmonic mean ($0.500$ against $0.485$) but lose after raising to the power $0.7$ ($0.616$ against $0.621$). Under a geometric mean the power would factor out and could not change the order.
 
-\paragraph{The Span preset.} One marked setting is named after a use rather than a mean: Span, a daily word game built on this score, takes $\alpha=3$, $\beta=0$ (the power mean of the cosines with exponent $-2$; on the ring $t=0$, $\kappa=6$) on Numberbatch without centering. Its button sets the space and turns centering off as well, and keeps the clues; its dot sets only $(\alpha,\beta)$. The game's list can differ slightly from the page's, because it searches fewer words, leaves out every form of a clue, and also accepts the winner after a small penalty for rare words.
+\paragraph{The Trestle preset.} One marked setting is named after a use rather than a mean: Trestle, a daily word game built on this score, takes $\alpha=3$, $\beta=0$ (the power mean of the cosines with exponent $-2$; on the ring $t=0$, $\kappa=6$) on Numberbatch without centering. Its button sets the space and turns centering off as well, and keeps the clues; its dot sets only $(\alpha,\beta)$. The game's list can differ slightly from the page's, because it searches fewer words, leaves out every form of a clue, and also accepts the winner after a small penalty for rare words.
 
 \section{Axes}
 \subsection{Directions}

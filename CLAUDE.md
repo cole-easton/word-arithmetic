@@ -62,7 +62,7 @@ Cole owns the project and has a mathematics background. What has worked well:
   them, every earlier setting must still give identical results; `tests/smoke.py` checks the closed forms.
 
 - **`games/` is a separate, private repo** that sits in this folder, with its own `CLAUDE.md`. This repo ignores it: never add its files, or
-  notes on how its rounds are made, here. The page needs nothing from it. Bridge's "Span" button is the score of its game Span (α = 3,
+  notes on how its rounds are made, here. The page needs nothing from it. Bridge's "Trestle" button is the score of its game Trestle (α = 3,
   β = 0, on Numberbatch, not centered), so don't change that setting without changing the game.
 
 ## Style guide
@@ -150,5 +150,5 @@ After changing the write-up: set its `\date{Last updated …}` line to today, co
 
 Cole hosts the page himself (Hostinger, Apache). Upload `index.html`, `app.css`, `js/`, `demo.html`, `data/`,
 `docs/word-arithmetic.pdf` and `.htaccess`. Don't upload `raw/`, `tests/`, `*.py`, `*.tex` or `*.md`; `.htaccess`
-blocks `.py` and `.tex` if they are uploaded anyway, but not `.md`. Bridge links to `games/span/`, so upload the game too; `games/` says
+blocks `.py` and `.tex` if they are uploaded anyway, but not `.md`. Bridge links to `games/trestle/`, so upload the game too; `games/` says
 which of its files.

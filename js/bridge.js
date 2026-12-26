@@ -88,15 +88,15 @@ function bScore(v,n,O){ // key: smaller is better; fit: on a cosine scale (null 
 const bFit=(O,sc,fit)=>fit!=null?fit:sc===INF?0:betaFit(O,-sc);
 const SQ_W=280,SQ_X=36,SQ_Y=10,SQ_BOX=326; // the square's side, its corner, and the size of the drawing around it (as in index.html)
 // The square of (α, β) and the arc of anchors, drawn from the inputs; marks are the scores the page used to offer.
-const SQ_MARKS=[[0,0,'average'],[0,1,'p = 4'],[0,-0.5,'p = 1'],[1,0,'geometric'],[1.7,0,'−0.7'],[2,0,'harmonic'],[3,0,'Span'],[INF,INF,'weakest link']];
+const SQ_MARKS=[[0,0,'average'],[0,1,'p = 4'],[0,-0.5,'p = 1'],[1,0,'geometric'],[1.7,0,'−0.7'],[2,0,'harmonic'],[3,0,'Trestle'],[INF,INF,'weakest link']];
 // The ring of anchors: the angle is ψ, so the anchor t, and the distance from the center is the strength κ, from -1 at the
 // inner edge to ∞ at the rim. The hole keeps the angles apart at the lowest κ. Every κ = 0 is the average and every κ = ∞
-// the weakest link, whatever t is. −0.7 and Span have only a button: their dots would touch harmonic's.
+// the weakest link, whatever t is. −0.7 and Trestle have only a button: their dots would touch harmonic's.
 const AR_W=256,AR_X=35,AR_Y=20,AR_BOX=[326,290],AR_0=0.32,AR_DEG=150; // the ring's box, its corner, the drawing's size, the hole's share of the radius, and the angle where it ends
-const AR_MARKS=[[90,0,'average'],[135,2,'p = 4'],[135,-1,'p = 1'],[45,2,'geometric'],[45,3.4,'−0.7'],[45,4,'harmonic'],[45,6,'Span'],[90,2,'soft minimum'],[90,INF,'weakest link']],AR_DOTS=AR_MARKS.filter(q=>q[1]!==3.4&&q[2]!=='Span');
-// Span, the daily game in games/span, scores with α = 3, β = 0 on Numberbatch, uncentered. Its button sets all of that; its dot only α and β.
-const spanOn=()=>SP&&SP.id==='nb'&&!$('bctr').checked,SPAN_TIP=', on Numberbatch, not centered';
-function spanSpace(){$('bctr').checked=false;if(SP.id==='nb')return;VALS.nb.f2=F2.value;setMode('nb')} // the clues come along
+const AR_MARKS=[[90,0,'average'],[135,2,'p = 4'],[135,-1,'p = 1'],[45,2,'geometric'],[45,3.4,'−0.7'],[45,4,'harmonic'],[45,6,'Trestle'],[90,2,'soft minimum'],[90,INF,'weakest link']],AR_DOTS=AR_MARKS.filter(q=>q[1]!==3.4&&q[2]!=='Trestle');
+// Trestle, the daily game in games/trestle, scores with α = 3, β = 0 on Numberbatch, uncentered. Its button sets all of that; its dot only α and β.
+const trestleOn=()=>SP&&SP.id==='nb'&&!$('bctr').checked,TRESTLE_TIP=', on Numberbatch, not centered';
+function trestleSpace(){$('bctr').checked=false;if(SP.id==='nb')return;VALS.nb.f2=F2.value;setMode('nb')} // the clues come along
 const arcPos=(deg,kap)=>{const a=(deg-90)*AR_DEG/45*Math.PI/180,r=(AR_0+(1-AR_0)*BK_INV(kap))/2;return[0.5+r*Math.sin(a),0.5+r*Math.cos(a)]}; // in the box, from 0 to 1, y upward
 function arcAt(x,y,slack){ // the setting at a place in the box: the nearest one, or null when further than slack from the ring
   const r=2*Math.hypot(x-0.5,y-0.5),a=Math.atan2(x-0.5,y-0.5)*180/Math.PI,over=Math.max(0,Math.abs(a)-AR_DEG);
@@ -120,7 +120,7 @@ function bDraw(){
     for(const [a,b,lab] of SQ_MARKS){const x=sx(a),y=sy(b);g+=`<circle cx="${x}" cy="${y}" r="3.5" fill="var(--ink)" stroke="var(--well)" stroke-width="1.5"><title>${lab} (α = ${fmtV(a)}, β = ${fmtV(b)})</title></circle>`}
     g+=`<circle cx="${sx(O.a)}" cy="${sy(O.b)}" r="7" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
     const near=SQ_MARKS.find(([a,b])=>a===O.a&&b===O.b);
-    $('bpreB').innerHTML=SQ_MARKS.map(([a,b,lab],i)=>`<button type="button" data-i="${i}" aria-pressed="${a===O.a&&b===O.b&&(lab!=='Span'||spanOn())}" title="α = ${fmtV(a)}, β = ${fmtV(b)}${lab==='Span'?SPAN_TIP:''}">${lab}</button>`).join('');
+    $('bpreB').innerHTML=SQ_MARKS.map(([a,b,lab],i)=>`<button type="button" data-i="${i}" aria-pressed="${a===O.a&&b===O.b&&(lab!=='Trestle'||trestleOn())}" title="α = ${fmtV(a)}, β = ${fmtV(b)}${lab==='Trestle'?TRESTLE_TIP:''}">${lab}</button>`).join('');
     $('bsq').innerHTML=g;$('bsq').setAttribute('aria-valuetext',`α ${fmtV(O.a)}, β ${fmtV(O.b)}${near?' ('+near[2]+')':''}`);
   }else{
     const map=$('bmapon').checked,C=[AR_X+AR_W/2,AR_Y+AR_W/2],RR=AR_W/2,f=v=>v.toFixed(1);
@@ -139,7 +139,7 @@ function bDraw(){
     for(const [d,k,s] of AR_DOTS){const [x,y]=at(d,rk(k));g+=`<circle cx="${f(x)}" cy="${f(y)}" r="3.5" fill="var(--ink)" stroke="var(--well)" stroke-width="1.5"><title>${s} (${k===0||k===INF?'':`t = ${say(tOf(d))}, `}κ = ${fmtV(k)})</title></circle>`}
     const [hx,hy]=at(O.deg,rk(O.kap));g+=`<circle cx="${f(hx)}" cy="${f(hy)}" r="7" fill="var(--acc)" stroke="var(--card)" stroke-width="2"/>`;
     const t=tOf(O.deg),soft=t===INF,k=1-O.kap*Math.tan(O.psi)/2,near=AR_MARKS.find(q=>arcSame(O,q));
-    $('bpreA').innerHTML=AR_MARKS.map((q,i)=>`<button type="button" data-i="${i}" aria-pressed="${arcSame(O,q)&&(q[2]!=='Span'||spanOn())}" title="${q[1]===0||q[1]===INF?'':`t = ${say(tOf(q[0]))}, `}κ = ${fmtV(q[1])}${q[2]==='Span'?SPAN_TIP:''}">${q[2]}</button>`).join('');
+    $('bpreA').innerHTML=AR_MARKS.map((q,i)=>`<button type="button" data-i="${i}" aria-pressed="${arcSame(O,q)&&(q[2]!=='Trestle'||trestleOn())}" title="${q[1]===0||q[1]===INF?'':`t = ${say(tOf(q[0]))}, `}κ = ${fmtV(q[1])}${q[2]==='Trestle'?TRESTLE_TIP:''}">${q[2]}</button>`).join('');
     $('barc').innerHTML=g;$('barc').setAttribute('aria-valuetext',`t ${soft?'at infinity':fmtV(t)}, κ ${fmtV(O.kap)}${near?' ('+near[2]+')':''}`);
     if(document.activeElement!==$('bt'))$('bt').value=say(t);if(document.activeElement!==$('bkt'))$('bkt').value=fmtV(O.kap);
     $('barcinfo').innerHTML=O.kap===INF?'Weakest link only, for any t.':Math.abs(O.kap)<1e-9?'The average, for any t.':soft?`Soft minimum: −(1/κ) ln mean e<sup>−κc</sup>.`:`Power mean of |c − t|, exponent k = ${fmtV(+k.toFixed(3))}.`;
@@ -251,8 +251,8 @@ for(const id of ['ba','bb'])$(id).addEventListener('change',()=>{const v=parseIn
     el.addEventListener('pointermove',e=>{if(on){e.preventDefault();fn(e)}});el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop)};
   drag($('bsq'),e=>{const [a,b]=sqAt(e);$('ba').value=fmtV(a);bSet('bb',fmtV(b))});
   drag($('barc'),e=>arcSet(...ringAt(e)));
-  $('bpreB').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const [a,b,lab]=SQ_MARKS[+t.dataset.i];if(lab==='Span')spanSpace();$('ba').value=fmtV(a);bSet('bb',fmtV(b))});
-  $('bpreA').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const q=AR_MARKS[+t.dataset.i];if(q[2]==='Span')spanSpace();arcSet(q[0],q[1])});
+  $('bpreB').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const [a,b,lab]=SQ_MARKS[+t.dataset.i];if(lab==='Trestle')trestleSpace();$('ba').value=fmtV(a);bSet('bb',fmtV(b))});
+  $('bpreA').addEventListener('click',e=>{const t=e.target.closest('button');if(!t)return;const q=AR_MARKS[+t.dataset.i];if(q[2]==='Trestle')trestleSpace();arcSet(q[0],q[1])});
   const typed=id=>{const s=$(id).value.replace(/[−–]/g,'-');return parseInf(/∞|inf/i.test(s)?s.replace(/^[±+-]\s*/,''):s)};
   $('bt').addEventListener('change',()=>{const t=typed('bt'),O=bOpts();$('bt').blur();arcSet(Number.isNaN(t)?O.deg:degOf(t),O.kap)});
   $('bkt').addEventListener('change',()=>{const k=typed('bkt'),O=bOpts();$('bkt').blur();arcSet(O.deg,Number.isNaN(k)?O.kap:Math.max(-1,k))});
